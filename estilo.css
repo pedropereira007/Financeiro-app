@@ -612,3 +612,7 @@ body:has(.fundo) .leque { display:none; }
 
 /* o ícone dentro do app com os cantos arredondados */
 img[src^="icones/"] { border-radius:23%; }
+
+/* aviso do puxar para atualizar */
+#puxar { position:fixed; z-index:40; left:50%; transform:translateX(-50%); top:calc(env(safe-area-inset-top) + 10px); white-space:nowrap; background:var(--quadro); color:var(--texto); font-size:13px; font-weight:600; padding:8px 14px; border-radius:18px; box-shadow:0 3px 12px #0004; pointer-events:none; }
+#puxar[hidden] { display:none; }

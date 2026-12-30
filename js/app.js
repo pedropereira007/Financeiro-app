@@ -11,7 +11,7 @@ import * as cadastro from "./cadastros_telas.js";
 import { salvarConta } from "./cadastros.js";
 import { codigo } from "./contratos.js";
 
-const VERSAO = "1.3";
+const VERSAO = "1.4";
 const tela = document.getElementById("tela");
 const nav = document.getElementById("barra");
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -661,6 +661,61 @@ async function instalar() {
   procurar();
 }
 
+// ---- puxar a tela para baixo procura versão nova (o iPhone não faz isso num app instalado)
+const PUXAR = 90;
+async function puxouParaAtualizar(avisar) {
+  if (!registro) return desenhar();
+  avisar("Procurando versão nova...");
+  try {
+    await registro.update();
+    const baixando = registro.installing;
+    if (baixando) await new Promise(pronto => baixando.addEventListener("statechange", () => { if (baixando.state !== "installing") pronto(); }));
+  } catch { return avisar("Sem internet agora.", true); }
+  if (temVersaoNova()) return atualizarApp();
+  desenhar();
+  avisar("Você já está na versão mais nova.", true);
+}
+
+function ligarPuxar() {
+  const bolha = Object.assign(document.createElement("div"), { id: "puxar", hidden: true });
+  bolha.setAttribute("role", "status");
+  document.body.append(bolha);
+  let inicio = null, puxado = 0, ocupado = false, relogio;
+  const avisar = (texto, some) => {
+    clearTimeout(relogio);
+    bolha.textContent = texto;
+    bolha.hidden = false;
+    if (some) relogio = setTimeout(() => { bolha.hidden = true; }, 2000);
+  };
+  tela.addEventListener("touchstart", e => {
+    const main = tela.querySelector(":scope > main");
+    // só nas telas da barra, no alto da lista, sem folha aberta: num cadastro o gesto apagaria o que foi digitado
+    const pode = !ocupado && !sub && main && main.scrollTop <= 0 && e.touches.length === 1
+      && !document.querySelector(".fundo") && !e.target.closest(".leque");
+    inicio = pode ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    puxado = 0;
+  }, { passive: true });
+  tela.addEventListener("touchmove", e => {
+    if (!inicio) return;
+    const dy = e.touches[0].clientY - inicio.y;
+    puxado = Math.abs(e.touches[0].clientX - inicio.x) > dy ? 0 : dy;
+    if (puxado > 20) avisar(puxado > PUXAR ? "Solte para atualizar" : "Puxe para atualizar");
+    else bolha.hidden = true;
+  }, { passive: true });
+  const soltar = async e => {
+    if (!inicio) return;
+    inicio = null;
+    if (e.type === "touchcancel" || puxado <= PUXAR) { if (puxado > 20) bolha.hidden = true; return; }
+    ocupado = true;
+    await puxouParaAtualizar(avisar);
+    if (!registro) avisar("Tela atualizada.", true);
+    ocupado = false;
+  };
+  tela.addEventListener("touchend", soltar);
+  tela.addEventListener("touchcancel", soltar);
+}
+
 document.documentElement.dataset.tema = localStorage.getItem("financeiro-tema") || "";
+ligarPuxar();
 instalar().catch(() => {});
 entrar();

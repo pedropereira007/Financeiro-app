@@ -7,11 +7,12 @@ import { mudar } from "./operacoes.js";
 import * as investir from "./contratos_telas.js";
 import * as grafico from "./evolucao.js";
 import * as futuro from "./simulador.js";
+import * as duvidas from "./ajuda.js";
 import * as cadastro from "./cadastros_telas.js";
 import { salvarConta } from "./cadastros.js";
 import { codigo } from "./contratos.js";
 
-const VERSAO = "2.2";
+const VERSAO = "2.3";
 const tela = document.getElementById("tela");
 const nav = document.getElementById("barra");
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -422,7 +423,7 @@ function mais() {
   const escuro = document.documentElement.dataset.tema === "escuro";
   const ultimo = ultimoBackup ? `Último: ${diaMes(ultimoBackup)}/${ultimoBackup.slice(0, 4)}` : "Nenhum backup ainda.";
   return `<header class="topo"><span></span>Mais<span></span></header><main>
-    <section class="quadro lista">${opcao("bancos", "Bancos")}${opcao("categorias", "Categorias")}${opcao("evolucao", "Evolução")}${opcao("simulador", "Simulador")}${opcao("encerrados", "Contratos encerrados")}</section>
+    <section class="quadro lista">${opcao("bancos", "Bancos")}${opcao("categorias", "Categorias")}${opcao("evolucao", "Evolução")}${opcao("simulador", "Simulador")}${opcao("encerrados", "Contratos encerrados")}${opcao("ajuda", "Ajuda", "Dúvidas sobre o app")}</section>
     <section class="quadro lista">${chave("escuro", "Modo escuro", escuro)}${chave("pedir", "Pedir código ao abrir", temCodigo)}
     ${temCodigo ? opcao("trocar", "Trocar código") : ""}</section>
     <section class="quadro lista">${opcao("backup", "Fazer backup", ultimo)}
@@ -439,6 +440,7 @@ function ligarMais() {
   $("#evolucao").addEventListener("click", () => ir({ nome: "evolucao" }));
   $("#simulador").addEventListener("click", () => ir({ nome: "simulador" }));
   $("#encerrados").addEventListener("click", () => ir({ nome: "encerrados" }));
+  $("#ajuda").addEventListener("click", () => ir({ nome: "ajuda" }));
   $("#backup").addEventListener("click", fazerBackup);
   $("#pedir").addEventListener("change", e => {
     if (e.target.checked) return criarCodigo(desenhar, desenhar);
@@ -519,7 +521,8 @@ investir.ligar(contexto);
 cadastro.ligar(contexto);
 grafico.ligar(contexto);
 futuro.ligar(contexto);
-const TELAS = { ...telas, ...investir, ...cadastro, evolucao: grafico.evolucao, simulador: futuro.simulador };
+duvidas.ligar(contexto);
+const TELAS = { ...telas, ...investir, ...cadastro, evolucao: grafico.evolucao, simulador: futuro.simulador, ajuda: duvidas.ajuda };
 
 // ---------------------------------------------------------------- a barra de vidro
 // fica fora da tela que é redesenhada: assim a bolha desliza de uma aba para a outra

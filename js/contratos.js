@@ -46,6 +46,13 @@ export const dataDaParcela = (c, k) => diaNoMes(mesMais(mesDe(c["1ª parcela"]),
 const parcelaFixa = c => c["Tipo"] === "Combinado capital" ? c["Valor do mês"] || 0
   : parcelaPrice(c["Capital"] || 0, c["Taxa (% ao mês)"] || 0, c["Parcelas"]);
 
+/** Meses de juros de uma parcela: a 1ª cobra todos os que passaram desde o empréstimo. */
+function mesesDeJuros(c, k) {
+  if (k !== 1 || !c["Emprestado em"] || !c["1ª parcela"]) return 1;
+  const ordem = data => Number(data.slice(0, 4)) * 12 + Number(data.slice(5, 7));
+  return Math.max(1, ordem(c["1ª parcela"]) - ordem(c["Emprestado em"]));
+}
+
 /** Tabela original: parcela -> [juros, capital] */
 function tabela(c) {
   let saldo = c["Capital"] || 0;
@@ -54,7 +61,7 @@ function tabela(c) {
   for (let k = 1; k <= n; k++) {
     const juros = c["Tipo"] === "Capital e juros" ? arredonda(saldo * i) : 0;
     const capital = k === n ? saldo : Math.min(saldo, centavos(fixa - juros));
-    saida.set(k, [juros, centavos(capital)]);
+    saida.set(k, [centavos(juros * mesesDeJuros(c, k)), centavos(capital)]);
     saldo = centavos(saldo - capital);
   }
   return saida;
@@ -94,7 +101,7 @@ function aFazer(t, c, hoje) {
     for (let k = 1; mesDe(dataDaParcela(c, k)) <= ultimo; k++) {
       if (mexidas.has(k) || antes.has(k)) continue;
       const devendo = saldoDevedor(t, c["ID"], dataDaParcela(c, k));
-      const juros = c["Tipo"] === "Combinado juros" ? (devendo > 0 ? c["Valor do mês"] || 0 : 0) : centavos(devendo * i);
+      const juros = c["Tipo"] === "Combinado juros" ? (devendo > 0 ? c["Valor do mês"] || 0 : 0) : centavos(centavos(devendo * i) * mesesDeJuros(c, k));
       if (juros > 0) por(k, "Juros", juros);
     }
     return saida;
@@ -111,7 +118,7 @@ function aFazer(t, c, hoje) {
     if (saldo <= 0) break;
     const juros = c["Tipo"] === "Capital e juros" ? arredonda(saldo * i) : 0;
     const capital = k === faltam[faltam.length - 1] ? saldo : Math.min(saldo, centavos(fixa - juros));
-    if (juros > 0) por(k, "Juros", juros);
+    if (juros > 0) por(k, "Juros", centavos(juros * mesesDeJuros(c, k)));
     if (capital > 0) por(k, "Capital", centavos(capital));
     saldo = centavos(saldo - capital);
   }
@@ -166,7 +173,7 @@ export function parcelas(t, id) {
     const dela = linhas.get(k);
     let juros, capital, recebido, situacao, aberto = 0;
     if (!dela) {
-      [juros, capital] = tab.get(k) || [semPrazo(c["Tipo"]) ? c["Tipo"] === "Combinado juros" ? c["Valor do mês"] || 0 : centavos((c["Capital"] || 0) * (c["Taxa (% ao mês)"] || 0) / 100) : 0, 0];
+      [juros, capital] = tab.get(k) || [semPrazo(c["Tipo"]) ? c["Tipo"] === "Combinado juros" ? c["Valor do mês"] || 0 : centavos(centavos((c["Capital"] || 0) * (c["Taxa (% ao mês)"] || 0) / 100) * mesesDeJuros(c, k)) : 0, 0];
       recebido = centavos(juros + capital);
       situacao = "Recebida antes";
     } else {

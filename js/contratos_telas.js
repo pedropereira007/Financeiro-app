@@ -237,7 +237,7 @@ export function formContrato(estado) {
     ${campoData("primeira", c.semPrazo(f.tipo) ? "1º vencimento dos juros" : "1ª parcela", f.primeira)}
     ${c.soCapital(f.tipo) ? "" : categoria("categoria_juros", "Categoria dos juros")}${categoria("categoria_capital", "Categoria do capital")}
     ${!renegociar ? `<div class="campo"><label for="em_dia">Está em dia<small>O que venceu antes de hoje já foi pago e não entra no banco.</small></label><input id="em_dia" type="checkbox" role="switch" ${f.em_dia ? "checked" : ""}></div>` : ""}
-    ${c.semPrazo(f.tipo) && !f.recebidas_antes ? "" : texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"')}${c.semPrazo(f.tipo) ? "" : campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
+    ${c.semPrazo(f.tipo) && !f.recebidas_antes ? "" : texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"')}${f.tipo === "Combinado juros" ? "" : campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
     <p class="aviso" role="alert"></p><button class="principal" id="salvar">Salvar</button></section>`);
   ligarData(f, "primeira");
   ligarData(f, "emprestado_em");

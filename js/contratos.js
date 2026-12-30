@@ -271,6 +271,9 @@ export function alterarContrato(t, id, dados) {
   const c = contratoDe(t, id), atual = { ...dadosDoContrato(c), ...dados };
   if (atual.tipo !== c["Tipo"] && linhasDoContrato(t, id).some(r => r["Confirmado"])) erro("Contrato com recebimento não muda de tipo. Use Renegociar.");
   const campos = camposDoContrato(t, atual);
+  // mudou o 1º vencimento (ou marcou Está em dia): o que ainda não venceu deixa de contar como recebido
+  const hoje = dados.em_dia_ate || (campos["1ª parcela"] !== c["1ª parcela"] ? dados.hoje : "");
+  if (hoje) campos["Recebidas antes"] = escreverParcelas([...lerParcelas(campos["Recebidas antes"])].filter(k => dataDaParcela(campos, k) < hoje));
   if (dados.em_dia_ate) darPorRecebidas(t, campos, id, dados.em_dia_ate);
   Object.assign(c, campos);
 }
@@ -347,6 +350,13 @@ export function receberParcela(t, id, numero, { valor, data, conta, quitar }, ho
   }
   confirmarLinha(r, viraCapital, data, conta);
   if (semPrazo(c["Tipo"])) novoPasso(t, id, data, "Devolveu capital", viraCapital, `Junto com a parcela ${numero}`, r["ID"]);
+}
+
+/** Parcela marcada como recebida antes de entrar no app volta a ser cobrada. */
+export function marcarNaoPaga(t, id, numero) {
+  const c = contratoDe(t, id), numeros = lerParcelas(c["Recebidas antes"]);
+  if (!numeros.delete(numero)) erro("Essa parcela não está marcada como paga antes.");
+  c["Recebidas antes"] = escreverParcelas(numeros);
 }
 
 /** Volta juros e capital juntos. */

@@ -11,7 +11,7 @@ import * as cadastro from "./cadastros_telas.js";
 import { salvarConta } from "./cadastros.js";
 import { codigo } from "./contratos.js";
 
-const VERSAO = "2.1";
+const VERSAO = "2.2";
 const tela = document.getElementById("tela");
 const nav = document.getElementById("barra");
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];

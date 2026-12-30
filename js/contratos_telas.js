@@ -236,6 +236,7 @@ export function parcela(estado) {
       <button type="button" data-baixa="">Uma parte</button></div>` + campoValor(f.valor, "Valor recebido") + campoData("data", "Data", f.data) + escolha("conta", "Banco que recebeu", contas(), f.conta, "Escolher")
     + `<div class="campo"><label for="quitar">Quitar a parcela<small>Recebi menos e considero tudo pago. A diferença não será cobrada.</small></label><input id="quitar" type="checkbox" role="switch" ${f.quitar ? "checked" : ""}></div>`
     + '<p class="leve">Entra primeiro nos juros, depois no capital. O que faltar continua a receber, a não ser que a parcela seja quitada.</p><p class="aviso" role="alert"></p><button class="principal" id="receber">Confirmar recebimento</button>';
+  if (p.situacao === "Recebida antes" && k["Situação"] !== "Renegociado") corpo += '<p class="aviso" role="alert"></p><button class="ligacao sai" id="nao-paga">Informar como não paga</button>';
   if (feitas.length) corpo += `<p class="aviso" role="alert"></p><button class="ligacao sai" id="desfazer">Desfazer o recebimento</button>`;
   pintar(aReceber ? "Confirmar recebimento" : "Parcela", `<section class="quadro formulario">${corpo}</section>
     <section class="quadro">${aReceber && k["Situação"] !== "Renegociado" ? '<button class="item" id="renegociar">Renegociar o contrato</button>' : ""}
@@ -250,6 +251,7 @@ export function parcela(estado) {
   $("#abrir-contrato").addEventListener("click", () => app.ir({ nome: "contrato", id }));
   ligarData(f);
   $("#receber")?.addEventListener("click", () => { guardar(f); tentar(x => c.receberParcela(x, id, p.numero, f, app.hoje())); });
+  $("#nao-paga")?.addEventListener("click", () => perguntar("Marcar esta parcela como não paga? Ela volta a ser cobrada.", x => c.marcarNaoPaga(x, id, p.numero)));
   $("#desfazer")?.addEventListener("click", () => perguntar("Desfazer o recebimento desta parcela? Juros e capital voltam juntos.", x => c.desfazerParcela(x, id, p.numero), app.voltar));
 }
 
@@ -307,6 +309,7 @@ export function formContrato(estado) {
   }));
   $("#salvar").addEventListener("click", () => {
     guardar(f);
+    f.hoje = app.hoje();
     f.em_dia_ate = f.em_dia && f.primeira < app.hoje() ? app.hoje() : "";
     tentar(x => {
       if (renegociar) c.renegociar(x, id, f, app.hoje());

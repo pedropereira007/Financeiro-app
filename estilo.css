@@ -609,3 +609,6 @@ body:has(.fundo) .leque { display:none; }
 /* com muitas ações, elas passam para a segunda linha */
 .quadro.acoes { flex-wrap:wrap; }
 .acao { flex:1 1 60px; font-size:10.5px; }
+
+/* o ícone dentro do app com os cantos arredondados */
+img[src^="icones/"] { border-radius:23%; }

@@ -613,6 +613,9 @@ body:has(.fundo) .leque { display:none; }
 /* o ícone dentro do app com os cantos arredondados */
 img[src^="icones/"] { border-radius:23%; }
 
-/* aviso do puxar para atualizar */
-#puxar { position:fixed; z-index:40; left:50%; transform:translateX(-50%); top:calc(env(safe-area-inset-top) + 10px); white-space:nowrap; background:var(--quadro); color:var(--texto); font-size:13px; font-weight:600; padding:8px 14px; border-radius:18px; box-shadow:0 3px 12px #0004; pointer-events:none; }
+/* puxar para atualizar: só o ícone */
+#puxar { position:fixed; z-index:40; left:50%; margin-left:-18px; top:calc(env(safe-area-inset-top) + 58px); width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:var(--quadro); color:var(--entra); border-radius:50%; box-shadow:0 3px 12px #0004; pointer-events:none; }
 #puxar[hidden] { display:none; }
+#puxar svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+#puxar.girando svg { animation:girar .7s linear infinite; }
+@keyframes girar { to { transform:rotate(360deg); } }

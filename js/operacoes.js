@@ -107,7 +107,7 @@ export function mudar(t, acao, hoje) {
 export const categoriaDe = (t, nome, tipo) =>
   t["Categorias"].find(r => semAcento(r["Categoria"]) === semAcento(nome) && r["Tipo"] === tipo)
   || erro("Escolha uma categoria.");
-export const contaDe = (t, nome) => (t["Contas"].find(r => semAcento(r["Conta"]) === semAcento(nome)) || erro("Escolha a conta."))["Conta"];
+export const contaDe = (t, nome) => (t["Contas"].find(r => semAcento(r["Conta"]) === semAcento(nome)) || erro("Escolha o banco."))["Conta"];
 const forma = f => !f || FORMAS.includes(f) ? f || "" : erro("Forma de pagamento inválida.");
 
 function campos(t, c) {

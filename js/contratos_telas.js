@@ -160,7 +160,7 @@ export function parcela(estado) {
   if (!p) return app.voltar();
   const k = c.contratoDe(t, id), aReceber = p.situacao === "A receber" || p.situacao === "Parcial";
   const feitas = c.linhasDoContrato(t, id).filter(x => x["Parcela"] === p.numero && x["Confirmado"]);
-  const f = estado.f ??= { valor: numero(p.aberto), data: app.hoje(), conta: k["Conta"] };
+  const f = estado.f ??= { valor: numero(p.aberto), data: app.hoje(), conta: "" };
   const quebra = (nome, v, forte = "") => `<div class="linha ${forte}"><span>${nome}</span><span>${app.dinheiro(v)}</span></div>`;
   let corpo = `<b>${c.codigo(id)} · parcela ${p.numero}${k["Parcelas"] ? " de " + k["Parcelas"] : ""}</b><p class="leve">Vence ${dataBR(p.data)}</p>
     ${quebra("Juros", p.juros)}${quebra("Capital", p.capital)}${quebra("Parcela", p.valor, "forte")}`;
@@ -172,10 +172,10 @@ export function parcela(estado) {
   if (p.situacao === "Recebida antes") corpo += '<p class="leve">Recebida antes de entrar no programa.</p>';
   if (aReceber) corpo += `<div class="chips"><button type="button" data-baixa="${p.aberto}">Tudo ${app.dinheiro(p.aberto)}</button>
       ${faltaJuros && faltaCapital ? `<button type="button" data-baixa="${faltaJuros}">Só juros ${app.dinheiro(faltaJuros)}</button>` : ""}
-      <button type="button" data-baixa="">Uma parte</button></div>` + campoValor(f.valor, "Valor recebido") + campoData("data", "Data", f.data) + escolha("conta", "Conta", contas(), f.conta, "Escolher")
-    + '<p class="leve">Entra primeiro nos juros, depois no capital. O que faltar continua a receber.</p><p class="aviso" role="alert"></p><button class="principal" id="receber">Dar baixa</button>';
+      <button type="button" data-baixa="">Uma parte</button></div>` + campoValor(f.valor, "Valor recebido") + campoData("data", "Data", f.data) + escolha("conta", "Banco que recebeu", contas(), f.conta, "Escolher")
+    + '<p class="leve">Entra primeiro nos juros, depois no capital. O que faltar continua a receber.</p><p class="aviso" role="alert"></p><button class="principal" id="receber">Confirmar recebimento</button>';
   if (feitas.length) corpo += `<p class="aviso" role="alert"></p><button class="ligacao sai" id="desfazer">Desfazer o recebimento</button>`;
-  pintar(aReceber ? "Dar baixa" : "Parcela", `<section class="quadro formulario">${corpo}</section>
+  pintar(aReceber ? "Confirmar recebimento" : "Parcela", `<section class="quadro formulario">${corpo}</section>
     <section class="quadro">${aReceber && k["Situação"] !== "Renegociado" ? '<button class="item" id="renegociar">Renegociar o contrato</button>' : ""}
       <button class="item" id="abrir-contrato">Abrir o contrato</button></section>`);
   todos("[data-baixa]").forEach(b => b.addEventListener("click", () => {
@@ -195,11 +195,11 @@ export function parcela(estado) {
 export function capital(estado) {
   const t = app.dados, id = estado.id, modo = estado.modo;
   const titulo = { receber: "Receber capital", emprestar: "Emprestar mais", antiga: "Etapa antiga" }[modo];
-  const f = estado.f ??= { valor: "", data: app.hoje(), conta: c.contratoDe(t, id)["Conta"], descricao: "", tipo: "Emprestou mais" };
+  const f = estado.f ??= { valor: "", data: app.hoje(), conta: "", descricao: "", tipo: "Emprestou mais" };
   pintar(titulo, `<section class="quadro formulario"><b>${app.seguro(c.nomeDoContrato(t, id))}</b><p class="leve">Falta voltar ${app.dinheiro(c.saldoDevedor(t, id))}</p>
     ${modo === "antiga" ? '<p class="leve">Só registra o histórico: não mexe em nenhuma conta.</p>' + escolha("tipo", "O que aconteceu", ["Emprestou mais", "Devolveu capital", "Pagou juros"], f.tipo) : ""}
     ${campoValor(f.valor)}${campoData("data", "Data", f.data)}
-    ${modo === "antiga" ? "" : escolha("conta", "Conta", contas(), f.conta, "Escolher")}
+    ${modo === "antiga" ? "" : escolha("conta", modo === "receber" ? "Banco que recebeu" : "Banco de onde saiu", contas(), f.conta, "Escolher")}
     ${modo === "receber" ? "" : texto("descricao", "Descrição", f.descricao)}
     <p class="aviso" role="alert"></p><button class="principal" id="salvar">Salvar</button></section>`);
   ligarData(f);
@@ -216,9 +216,9 @@ export function formContrato(estado) {
   if (!estado.f) {
     const base = id ? c.contratoDe(t, id) : t["Contratos"].at(-1);
     const dados = base ? c.dadosDoContrato(base) : {};
-    const f = id ? dados : { conta: dados.conta, categoria_juros: dados.categoria_juros, categoria_capital: dados.categoria_capital };
+    const f = id ? dados : { categoria_juros: dados.categoria_juros, categoria_capital: dados.categoria_capital };
     if (renegociar) Object.assign(f, { capital: c.saldoDevedor(t, id), primeira: "", recebidas_antes: "", emprestado_em: app.hoje() });
-    estado.f = { ...f, nome: f.nome || "", tipo: f.tipo || c.TIPOS[0], capital: numero(f.capital), taxa: taxaBR(f.taxa || ""),
+    estado.f = { ...f, conta: "", nome: f.nome || "", tipo: f.tipo || c.TIPOS[0], capital: numero(f.capital), taxa: taxaBR(f.taxa || ""),
       parcelas: f.parcelas || "", primeira: f.primeira || "", recebidas_antes: f.recebidas_antes || "", anotacoes: f.anotacoes || "" };
   }
   const f = estado.f;
@@ -231,7 +231,7 @@ export function formContrato(estado) {
     ${texto("capital", "Capital", f.capital, 'inputmode="decimal"')}
     ${f.tipo === "Só capital" ? "" : texto("taxa", "Taxa (% ao mês)", f.taxa, 'inputmode="decimal"')}
     ${f.tipo === "Só juros" ? "" : texto("parcelas", "Parcelas", f.parcelas, 'inputmode="numeric"')}
-    ${campoData("primeira", f.tipo === "Só juros" ? "1º vencimento dos juros" : "1ª parcela", f.primeira)}${escolha("conta", "Banco onde vai receber", contas(), f.conta, "Escolher na baixa")}
+    ${campoData("primeira", f.tipo === "Só juros" ? "1º vencimento dos juros" : "1ª parcela", f.primeira)}
     ${f.tipo === "Só capital" ? "" : categoria("categoria_juros", "Categoria dos juros")}${categoria("categoria_capital", "Categoria do capital")}
     ${f.tipo === "Só juros" ? "" : texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"') + campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
     <p class="aviso" role="alert"></p><button class="principal" id="salvar">Salvar</button></section>`);

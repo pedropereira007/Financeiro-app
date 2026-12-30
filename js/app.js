@@ -11,7 +11,7 @@ import * as cadastro from "./cadastros_telas.js";
 import { salvarConta } from "./cadastros.js";
 import { codigo } from "./contratos.js";
 
-const VERSAO = "1.4";
+const VERSAO = "1.5";
 const tela = document.getElementById("tela");
 const nav = document.getElementById("barra");
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -663,30 +663,26 @@ async function instalar() {
 
 // ---- puxar a tela para baixo procura versão nova (o iPhone não faz isso num app instalado)
 const PUXAR = 90;
-async function puxouParaAtualizar(avisar) {
-  if (!registro) return desenhar();
-  avisar("Procurando versão nova...");
-  try {
-    await registro.update();
-    const baixando = registro.installing;
-    if (baixando) await new Promise(pronto => baixando.addEventListener("statechange", () => { if (baixando.state !== "installing") pronto(); }));
-  } catch { return avisar("Sem internet agora.", true); }
-  if (temVersaoNova()) return atualizarApp();
+/** Só procura: se houver versão nova, o aviso aparece no Início e quem usa toca nele. */
+async function procurarVersao() {
+  if (registro) {
+    try {
+      await registro.update();
+      const baixando = registro.installing;
+      if (baixando) await new Promise(pronto => baixando.addEventListener("statechange", () => { if (baixando.state !== "installing") pronto(); }));
+    } catch { /* sem internet: não mostra nada */ }
+  }
   desenhar();
-  avisar("Você já está na versão mais nova.", true);
 }
 
 function ligarPuxar() {
   const bolha = Object.assign(document.createElement("div"), { id: "puxar", hidden: true });
   bolha.setAttribute("role", "status");
+  bolha.setAttribute("aria-label", "Atualizando");
+  bolha.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>';
   document.body.append(bolha);
-  let inicio = null, puxado = 0, ocupado = false, relogio;
-  const avisar = (texto, some) => {
-    clearTimeout(relogio);
-    bolha.textContent = texto;
-    bolha.hidden = false;
-    if (some) relogio = setTimeout(() => { bolha.hidden = true; }, 2000);
-  };
+  const icone = bolha.firstChild;
+  let inicio = null, puxado = 0, ocupado = false;
   tela.addEventListener("touchstart", e => {
     const main = tela.querySelector(":scope > main");
     // só nas telas da barra, no alto da lista, sem folha aberta: num cadastro o gesto apagaria o que foi digitado
@@ -699,16 +695,21 @@ function ligarPuxar() {
     if (!inicio) return;
     const dy = e.touches[0].clientY - inicio.y;
     puxado = Math.abs(e.touches[0].clientX - inicio.x) > dy ? 0 : dy;
-    if (puxado > 20) avisar(puxado > PUXAR ? "Solte para atualizar" : "Puxe para atualizar");
-    else bolha.hidden = true;
+    bolha.hidden = puxado <= 20;
+    icone.style.transform = `rotate(${puxado * 3}deg)`;
+    bolha.style.opacity = Math.min(1, puxado / PUXAR);
   }, { passive: true });
   const soltar = async e => {
     if (!inicio) return;
     inicio = null;
-    if (e.type === "touchcancel" || puxado <= PUXAR) { if (puxado > 20) bolha.hidden = true; return; }
+    if (e.type === "touchcancel" || puxado <= PUXAR) { bolha.hidden = true; return; }
     ocupado = true;
-    await puxouParaAtualizar(avisar);
-    if (!registro) avisar("Tela atualizada.", true);
+    icone.style.transform = "";
+    bolha.classList.add("girando");
+    // um instante a mais para o ícone ser visto quando a resposta é imediata
+    await Promise.all([procurarVersao(), new Promise(r => setTimeout(r, 700))]);
+    bolha.classList.remove("girando");
+    bolha.hidden = true;
     ocupado = false;
   };
   tela.addEventListener("touchend", soltar);

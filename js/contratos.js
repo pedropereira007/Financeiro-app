@@ -198,7 +198,7 @@ function camposDoContrato(t, d) {
   if (!d.primeira) erro(d.tipo === "Só juros" ? "Informe o 1º vencimento dos juros." : "Informe a data da 1ª parcela.");
   return {
     "Nome": nome, "Tipo": d.tipo, "Capital": capital, "Taxa (% ao mês)": taxa, "Parcelas": n, "1ª parcela": d.primeira,
-    // opcional: o banco é escolhido na hora da baixa; o contrato sozinho não mexe em saldo
+    // o banco é escolhido ao confirmar cada recebimento; o contrato sozinho não mexe em saldo
     "Conta": d.conta ? contaDe(t, d.conta) : "",
     "Categoria juros": d.tipo === "Só capital" ? "" : categoriaDe(t, d.categoria_juros, "Entrada")["Categoria"],
     "Categoria capital": categoriaDe(t, d.categoria_capital, "Entrada")["Categoria"],

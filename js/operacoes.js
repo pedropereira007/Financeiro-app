@@ -190,7 +190,7 @@ export function desfazer(t, id) {
   if (r["Contrato"]) erro("Parcela de contrato é desfeita pela tela do contrato.");
   semVinculo(t, id, ["Reembolsos", "Etapas contratos"]);
   t["Mov Aplicações"] = t["Mov Aplicações"].filter(m => m["Lançamento"] !== id);
-  Object.assign(r, { "Confirmado": false, "Realizado": null, "Data pagamento": null });
+  Object.assign(r, { "Confirmado": false, "Realizado": null, "Data pagamento": null, "Desconto": null });
 }
 
 // ---- transferências, ajustes e aplicações

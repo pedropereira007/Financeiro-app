@@ -343,6 +343,16 @@ export function extrato(estado) {
   }));
 }
 
+/** Pelo botão +: primeiro qual banco, depois quanto há nele. */
+export function ajustarPeloMais(depois) {
+  const bancos = r.contas(app.dados);
+  if (!bancos.length) return alert("Cadastre um banco primeiro, em Mais → Bancos.");
+  if (bancos.length === 1) return ajuste(bancos[0], depois);
+  const fundo = folha(`<b>Ajustar o saldo de qual banco?</b>${bancos.map((c, i) =>
+    `<button type="button" class="item" data-banco="${i}">${app.seguro(c)} · ${app.dinheiro(r.saldo(app.dados, c))}</button>`).join("")}`);
+  fundo.querySelectorAll("[data-banco]").forEach(b => b.addEventListener("click", () => { fundo.remove(); ajuste(bancos[Number(b.dataset.banco)], depois); }));
+}
+
 function ajuste(conta, depois) {
   const hoje = app.hoje();
   const fundo = folha(`<b>Ajustar ${app.seguro(conta)}</b><p class="leve" id="noapp"></p>

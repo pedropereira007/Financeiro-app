@@ -227,12 +227,15 @@ export function parcela(estado) {
   const falta = parte => r.centavos(abertas.filter(x => x["Parte"] === parte).reduce((s, x) => s + (x["Orçado"] || 0), 0));
   const faltaJuros = falta("Juros"), faltaCapital = falta("Capital");
   if (feitas.length) corpo += feitas.map(x => `<p class="leve">✓ ${x["Parte"]} ${app.dinheiro(x["Realizado"])} em ${dataBR(x["Data pagamento"])} · ${app.seguro(x["Conta"])}</p>`).join("");
+  const desconto = r.centavos(feitas.reduce((s, x) => s + (x["Desconto"] || 0), 0));
+  if (desconto) corpo += `<p class="leve">Quitada com desconto de ${app.dinheiro(desconto)}.</p>`;
   if (aReceber && feitas.length) corpo += quebra("Falta juros", faltaJuros) + quebra("Falta capital", faltaCapital);
   if (p.situacao === "Recebida antes") corpo += '<p class="leve">Recebida antes de entrar no programa.</p>';
   if (aReceber) corpo += `<div class="chips"><button type="button" data-baixa="${p.aberto}">Tudo ${app.dinheiro(p.aberto)}</button>
       ${faltaJuros && faltaCapital ? `<button type="button" data-baixa="${faltaJuros}">Só juros ${app.dinheiro(faltaJuros)}</button>` : ""}
       <button type="button" data-baixa="">Uma parte</button></div>` + campoValor(f.valor, "Valor recebido") + campoData("data", "Data", f.data) + escolha("conta", "Banco que recebeu", contas(), f.conta, "Escolher")
-    + '<p class="leve">Entra primeiro nos juros, depois no capital. O que faltar continua a receber.</p><p class="aviso" role="alert"></p><button class="principal" id="receber">Confirmar recebimento</button>';
+    + `<div class="campo"><label for="quitar">Quitar a parcela<small>Recebi menos e considero tudo pago. A diferença não será cobrada.</small></label><input id="quitar" type="checkbox" role="switch" ${f.quitar ? "checked" : ""}></div>`
+    + '<p class="leve">Entra primeiro nos juros, depois no capital. O que faltar continua a receber, a não ser que a parcela seja quitada.</p><p class="aviso" role="alert"></p><button class="principal" id="receber">Confirmar recebimento</button>';
   if (feitas.length) corpo += `<p class="aviso" role="alert"></p><button class="ligacao sai" id="desfazer">Desfazer o recebimento</button>`;
   pintar(aReceber ? "Confirmar recebimento" : "Parcela", `<section class="quadro formulario">${corpo}</section>
     <section class="quadro">${aReceber && k["Situação"] !== "Renegociado" ? '<button class="item" id="renegociar">Renegociar o contrato</button>' : ""}

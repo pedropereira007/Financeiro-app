@@ -4,7 +4,7 @@
 const cols = t => t.split("|").map(p => { const [nome, tipo] = p.split(":"); return [nome, tipo || "texto"]; });
 
 export const ABAS = {
-  "Lançamentos": cols("ID:num|Mês:mês|Data:data|Tipo|Categoria|Descrição|Orçado:val|Confirmado:sim|Realizado:val|Data pagamento:data|Conta|Forma|Contrato:num|Parcela:num|Parte|Fixo:sim"),
+  "Lançamentos": cols("ID:num|Mês:mês|Data:data|Tipo|Categoria|Descrição|Orçado:val|Confirmado:sim|Realizado:val|Data pagamento:data|Conta|Forma|Contrato:num|Parcela:num|Parte|Fixo:sim|Desconto:val"),
   "Cartão Compras": cols("ID:num|Fatura:mês|Cartão|Data:data|Categoria|Descrição|Valor:val|Parcela:num|Parcelas:num|Grupo:num|Fixo:sim"),
   "Cartão Orçamento": cols("Mês:mês|Categoria|Orçado:val"),
   "Faturas": cols("Fatura:mês|Cartão|Valor pago:val|Data pagamento:data|Conta"),

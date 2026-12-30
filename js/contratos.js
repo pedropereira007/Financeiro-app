@@ -77,7 +77,7 @@ export function saldoDevedor(t, id, ate) {
   const emEtapa = new Set(todas.map(e => e["Lançamento"]));
   for (const r of linhasDoContrato(t, id)) {
     if (r["Confirmado"] && r["Parte"] === "Capital" && r["Tipo"] === "Entrada" && !emEtapa.has(r["ID"])
-        && (!ate || (r["Data pagamento"] || r["Data"]) <= ate)) saldo -= r["Realizado"] || 0;
+        && (!ate || (r["Data pagamento"] || r["Data"]) <= ate)) saldo -= (r["Realizado"] || 0) + (r["Desconto"] || 0);
   }
   const tab = tabela(c);
   for (const k of lerParcelas(c["Recebidas antes"])) {
@@ -303,8 +303,19 @@ const novoPasso = (t, id, data, tipo, valor, descricao = "", lancamento = null) 
   t["Etapas contratos"].push({ "ID": novoId(t, "Etapas contratos"), "Contrato": id, "Data": data, "Tipo": tipo,
     "Valor": valor, "Descrição": String(descricao || "").trim(), "Lançamento": lancamento });
 
+/** A parcela fica paga com menos. O desconto sai primeiro dos juros: o capital volta antes do lucro. */
+function quitarComDesconto(juros, capital, valor, data, conta) {
+  let resto = valor;
+  for (const r of [...capital, ...juros]) {
+    const usa = Math.min(resto, r["Orçado"] || 0);
+    resto = centavos(resto - usa);
+    confirmarLinha(r, usa, data, conta);
+    r["Desconto"] = centavos((r["Orçado"] || 0) - usa);
+  }
+}
+
 /** Juros primeiro, o resto é capital. O que faltar continua a receber. */
-export function receberParcela(t, id, numero, { valor, data, conta }, hoje) {
+export function receberParcela(t, id, numero, { valor, data, conta, quitar }, hoje) {
   refazerContratos(t, hoje);
   const c = contratoDe(t, id);
   conta = contaDe(t, conta);
@@ -315,6 +326,7 @@ export function receberParcela(t, id, numero, { valor, data, conta }, hoje) {
   if (!abertas.length) erro("Essa parcela não está a receber.");
   const juros = abertas.filter(r => r["Parte"] === "Juros"), capital = abertas.filter(r => r["Parte"] === "Capital");
   const devidoJuros = soma(juros, r => r["Orçado"]), devido = centavos(devidoJuros + soma(capital, r => r["Orçado"]));
+  if (quitar && valor < devido) return quitarComDesconto(juros, capital, valor, data, conta);
   const viraJuros = Math.min(valor, devidoJuros), viraCapital = centavos(valor - viraJuros);
   if (viraCapital > saldoDevedor(t, id)) erro(`O máximo para essa parcela é ${brl(centavos(devidoJuros + saldoDevedor(t, id)))}.`);
   const completa = valor >= devido;

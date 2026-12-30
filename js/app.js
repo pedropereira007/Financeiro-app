@@ -11,7 +11,7 @@ import * as cadastro from "./cadastros_telas.js";
 import { salvarConta } from "./cadastros.js";
 import { codigo } from "./contratos.js";
 
-const VERSAO = "2.0";
+const VERSAO = "2.1";
 const tela = document.getElementById("tela");
 const nav = document.getElementById("barra");
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -544,6 +544,7 @@ new MutationObserver(() => { nav.hidden = Boolean(tela.querySelector(":scope > .
 const OPCOES = [
   ["Entrada", "Receita", "M17 7L7 17M7 9v8h8", "var(--entra)"],
   ["Saída", "Despesa", "M7 17L17 7M9 7h8v8", "var(--sai)"],
+  ["Ajuste de saldo", "Ajuste", "M12 3v18M5 7h14M5 7l-3 6h6zM19 7l-3 6h6zM8 21h8", "#6b4a9e"],
   ["Transferência", "Transf.", "M4 9h15l-4-4M20 15H5l4 4", "#1f5f99"],
   ["Contrato", "Contrato", "M19 5L5 19M7.5 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM16.5 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", "#8a5a00"],
 ];
@@ -625,6 +626,7 @@ function botaoDeLancar() {
   };
   menu.addEventListener("click", e => {
     const escolhida = e.target.closest("[data-tipo]");
+    if (escolhida?.dataset.tipo === "Ajuste") { abrir(false); return telas.ajustarPeloMais(desenhar); }
     if (escolhida) return ir(escolhida.dataset.tipo === "Contrato" ? { nome: "formContrato" } : { nome: "lancar", tipo: escolhida.dataset.tipo });
     abrir(e.target.closest("#novo") ? !menu.classList.contains("aberto") : false);
   });

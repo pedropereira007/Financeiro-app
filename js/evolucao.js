@@ -24,7 +24,8 @@ export function meses(t, ano, hoje) {
     // "Só juros" só tem parcela criada até o mês que vem: dali até 12 meses, repete os juros
     if (mes > somarMeses(atual, 1) && mes <= somarMeses(atual, 12)) {
       aReceber = soma([aReceber, ...ativos.filter(k => k["Tipo"] === "Só juros")
-        .map(k => c.saldoDevedor(t, k["ID"]) * (k["Taxa (% ao mês)"] || 0) / 100)]);
+        .map(k => c.saldoDevedor(t, k["ID"]) * (k["Taxa (% ao mês)"] || 0) / 100),
+        ...ativos.filter(k => k["Tipo"] === "Combinado juros" && c.saldoDevedor(t, k["ID"]) > 0).map(k => k["Valor do mês"])]);
     }
     let capital;
     if (futuro) {

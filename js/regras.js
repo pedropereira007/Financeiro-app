@@ -15,7 +15,7 @@ export const ABAS = {
   "Dízimo extra": cols("ID:num|Mês:mês|Valor:val|Descrição"),
   "Saldo dívidas": cols("ID:num|Dívida:num|Mês:mês|Saldo:val|Parcelas restantes:num|Data:data|Amortizado no dia:val"),
   "Etapas contratos": cols("ID:num|Contrato:num|Data:data|Tipo|Valor:val|Descrição|Lançamento:num"),
-  "Contratos": cols("ID:num|Nome|Tipo|Capital:val|Taxa (% ao mês):val|Parcelas:num|1ª parcela:data|Conta|Categoria juros|Categoria capital|Recebidas antes|Situação|Anterior:num|Anotações|Emprestado em:data"),
+  "Contratos": cols("ID:num|Nome|Tipo|Capital:val|Taxa (% ao mês):val|Parcelas:num|1ª parcela:data|Conta|Categoria juros|Categoria capital|Recebidas antes|Situação|Anterior:num|Anotações|Emprestado em:data|Valor do mês:val"),
   "Dívidas": cols("ID:num|Nome|Categoria|Categoria extra|Taxa (% ao mês):val|Situação|Anotações"),
   "Limites": cols("Grupo|Limite:val"),
   "Ajustes": cols("Ajuste|Valor"),

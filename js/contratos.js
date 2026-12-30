@@ -2,7 +2,12 @@
 import { semAcento, centavos, mesDe, mesMais, diaNoMes } from "./regras.js";
 import { achar, lerValor, lancar, confirmar, contaDe, categoriaDe, novoId } from "./operacoes.js";
 
-export const TIPOS = ["Capital e juros", "Só juros", "Só capital"];
+export const TIPOS = ["Capital e juros", "Só juros", "Só capital", "Combinado juros", "Combinado capital"];
+// no combinado não há taxa: vale o valor do mês que as duas pessoas acertaram
+export const combinado = tipo => tipo === "Combinado juros" || tipo === "Combinado capital";
+/** Sem número de parcelas: os juros correm até o capital voltar. */
+export const semPrazo = tipo => tipo === "Só juros" || tipo === "Combinado juros";
+export const soCapital = tipo => tipo === "Só capital" || tipo === "Combinado capital";
 const erro = m => { throw new Error(m); };
 const soma = (lista, f) => centavos(lista.reduce((s, x) => s + (f(x) || 0), 0));
 const brl = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
@@ -38,11 +43,14 @@ export const nomeDoContrato = (t, id) => `${codigo(id)} · ${contratoDe(t, id)["
 export const linhasDoContrato = (t, id) => t["Lançamentos"].filter(r => r["Contrato"] === id);
 export const dataDaParcela = (c, k) => diaNoMes(mesMais(mesDe(c["1ª parcela"]), k - 1), Number(c["1ª parcela"].slice(8)));
 
+const parcelaFixa = c => c["Tipo"] === "Combinado capital" ? c["Valor do mês"] || 0
+  : parcelaPrice(c["Capital"] || 0, c["Taxa (% ao mês)"] || 0, c["Parcelas"]);
+
 /** Tabela original: parcela -> [juros, capital] */
 function tabela(c) {
   let saldo = c["Capital"] || 0;
   const n = c["Parcelas"] || 0, i = (c["Taxa (% ao mês)"] || 0) / 100;
-  const fixa = n ? parcelaPrice(saldo, c["Taxa (% ao mês)"] || 0, n) : 0, saida = new Map();
+  const fixa = n ? parcelaFixa(c) : 0, saida = new Map();
   for (let k = 1; k <= n; k++) {
     const juros = c["Tipo"] === "Capital e juros" ? arredonda(saldo * i) : 0;
     const capital = k === n ? saldo : Math.min(saldo, centavos(fixa - juros));
@@ -81,11 +89,12 @@ function aFazer(t, c, hoje) {
   const linhas = linhasDoContrato(t, c["ID"]);
   const mexidas = new Set(linhas.filter(r => r["Confirmado"] && r["Parcela"]).map(r => r["Parcela"]));
   const antes = lerParcelas(c["Recebidas antes"]), i = (c["Taxa (% ao mês)"] || 0) / 100;
-  if (c["Tipo"] === "Só juros") {
+  if (semPrazo(c["Tipo"])) {
     const ultimo = mesMais(mesDe(hoje), 1);
     for (let k = 1; mesDe(dataDaParcela(c, k)) <= ultimo; k++) {
       if (mexidas.has(k) || antes.has(k)) continue;
-      const juros = centavos(saldoDevedor(t, c["ID"], dataDaParcela(c, k)) * i);
+      const devendo = saldoDevedor(t, c["ID"], dataDaParcela(c, k));
+      const juros = c["Tipo"] === "Combinado juros" ? (devendo > 0 ? c["Valor do mês"] || 0 : 0) : centavos(devendo * i);
       if (juros > 0) por(k, "Juros", juros);
     }
     return saida;
@@ -97,7 +106,7 @@ function aFazer(t, c, hoje) {
   const faltam = [];
   for (let k = 1; k <= (c["Parcelas"] || 0); k++) if (!antes.has(k) && !mexidas.has(k)) faltam.push(k);
   if (!faltam.length) return saida;
-  const fixa = parcelaPrice(c["Capital"], c["Taxa (% ao mês)"] || 0, c["Parcelas"]);
+  const fixa = parcelaFixa(c);
   for (const k of faltam) {
     if (saldo <= 0) break;
     const juros = c["Tipo"] === "Capital e juros" ? arredonda(saldo * i) : 0;
@@ -183,27 +192,34 @@ function camposDoContrato(t, d) {
   if (!TIPOS.includes(d.tipo)) erro("Escolha o tipo do contrato.");
   const capital = lerValor(d.capital);
   if (capital <= 0) erro("O capital precisa ser maior que zero.");
-  let taxa = 0, n = null;
-  if (d.tipo !== "Só capital") {
+  let taxa = 0, n = null, valorDoMes = null;
+  if (combinado(d.tipo)) {
+    valorDoMes = d.valor_mes ? lerValor(d.valor_mes) : 0;
+    if (!(valorDoMes > 0)) erro("Informe o valor do mês.");
+  } else if (d.tipo !== "Só capital") {
     const texto = String(d.taxa ?? "").replace("%", "").replace(",", ".").trim();
     taxa = Number(texto);
     if (!texto || !(taxa >= 0 && taxa <= 100) || (d.tipo === "Só juros" && !taxa)) erro("Informe a taxa ao mês.");
   }
-  if (d.tipo !== "Só juros") {
+  if (d.tipo === "Combinado capital") {
+    // quantas parcelas o valor do mês leva para devolver o capital; a última é o que sobrar
+    n = Math.ceil(Math.round(capital * 100) / Math.round(valorDoMes * 100));
+    if (n > 600) erro("Com esse valor do mês passa de 600 parcelas.");
+  } else if (!semPrazo(d.tipo)) {
     n = Number(d.parcelas);
     if (!/^\d+$/.test(String(d.parcelas)) || n < 1 || n > 600) erro("Informe o número de parcelas.");
   }
   const antes = lerParcelas(d.recebidas_antes);
   if (n && antes.size && Math.max(...antes) > n) erro("Há parcela recebida antes maior que o total de parcelas.");
-  if (!d.primeira) erro(d.tipo === "Só juros" ? "Informe o 1º vencimento dos juros." : "Informe a data da 1ª parcela.");
+  if (!d.primeira) erro(semPrazo(d.tipo) ? "Informe o 1º vencimento dos juros." : "Informe a data da 1ª parcela.");
   return {
     "Nome": nome, "Tipo": d.tipo, "Capital": capital, "Taxa (% ao mês)": taxa, "Parcelas": n, "1ª parcela": d.primeira,
     // o banco é escolhido ao confirmar cada recebimento; o contrato sozinho não mexe em saldo
     "Conta": d.conta ? contaDe(t, d.conta) : "",
-    "Categoria juros": d.tipo === "Só capital" ? "" : categoriaDe(t, d.categoria_juros, "Entrada")["Categoria"],
+    "Categoria juros": soCapital(d.tipo) ? "" : categoriaDe(t, d.categoria_juros, "Entrada")["Categoria"],
     "Categoria capital": categoriaDe(t, d.categoria_capital, "Entrada")["Categoria"],
     "Recebidas antes": String(d.recebidas_antes || "").trim(), "Anotações": String(d.anotacoes || "").trim(),
-    "Emprestado em": d.emprestado_em || null,
+    "Emprestado em": d.emprestado_em || null, "Valor do mês": valorDoMes,
   };
 }
 
@@ -211,6 +227,7 @@ export const dadosDoContrato = c => ({
   nome: c["Nome"], tipo: c["Tipo"], capital: c["Capital"], taxa: c["Taxa (% ao mês)"] || 0, parcelas: c["Parcelas"],
   primeira: c["1ª parcela"], conta: c["Conta"], categoria_juros: c["Categoria juros"], categoria_capital: c["Categoria capital"],
   recebidas_antes: c["Recebidas antes"], anotacoes: c["Anotações"], emprestado_em: c["Emprestado em"],
+  valor_mes: c["Valor do mês"],
 });
 
 export function criarContrato(t, dados) {
@@ -285,7 +302,7 @@ export function receberParcela(t, id, numero, { valor, data, conta }, hoje) {
     r["Orçado"] = viraCapital;
   }
   confirmarLinha(r, viraCapital, data, conta);
-  if (c["Tipo"] === "Só juros") novoPasso(t, id, data, "Devolveu capital", viraCapital, `Junto com a parcela ${numero}`, r["ID"]);
+  if (semPrazo(c["Tipo"])) novoPasso(t, id, data, "Devolveu capital", viraCapital, `Junto com a parcela ${numero}`, r["ID"]);
 }
 
 /** Volta juros e capital juntos. */
@@ -302,7 +319,7 @@ export function receberCapital(t, id, { valor, data, conta }) {
   if (!(valor > 0 && valor <= falta)) erro(`Informe até ${brl(falta)}.`);
   const r = novaLinha(t, c, null, "Capital", valor, data, "Entrada", `${nomeDoContrato(t, id)} · devolução de capital`);
   confirmarLinha(r, valor, data, contaDe(t, conta));
-  if (c["Tipo"] === "Só juros") novoPasso(t, id, data, "Devolveu capital", valor, "", r["ID"]);
+  if (semPrazo(c["Tipo"])) novoPasso(t, id, data, "Devolveu capital", valor, "", r["ID"]);
 }
 
 export function desfazerCapital(t, lancamento) {
@@ -315,7 +332,7 @@ export function desfazerCapital(t, lancamento) {
 // ---- etapas (só no "Só juros")
 function soJuros(t, id) {
   const c = contratoDe(t, id);
-  if (c["Tipo"] !== "Só juros") erro("Isso só vale para contrato de 'Só juros'.");
+  if (!semPrazo(c["Tipo"])) erro("Isso só vale para contrato de juros sem prazo.");
   return c;
 }
 

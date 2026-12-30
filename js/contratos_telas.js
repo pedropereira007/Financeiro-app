@@ -40,9 +40,12 @@ const apagar = (pergunta, acao, depois = app.redesenhar) => { if (confirm(pergun
 const taxaBR = v => String(v).replace(".", ",");
 const recebidas = lista => lista.filter(p => p.situacao === "Recebida" || p.situacao === "Recebida antes").length;
 
+const condicao = k => c.combinado(k["Tipo"]) ? `${app.dinheiro(k["Valor do mês"])} por mês`
+  : k["Tipo"] === "Só capital" ? "" : `${taxaBR(k["Taxa (% ao mês)"])}% ao mês`;
+
 function resumoDoContrato(t, k) {
   if (k["Situação"] === "Renegociado") return "Renegociado";
-  if (k["Tipo"] === "Só juros") return `Só juros · ${taxaBR(k["Taxa (% ao mês)"])}% ao mês`;
+  if (c.semPrazo(k["Tipo"])) return `${k["Tipo"]} · ${condicao(k)}`;
   return `Dia ${Number(k["1ª parcela"].slice(8))} · ${recebidas(c.parcelas(t, k["ID"]))} de ${k["Parcelas"]}`;
 }
 
@@ -125,21 +128,21 @@ export function contrato(estado) {
       app.dinheiro(aberta ? p.aberto : p.recebido) + selo(!aberta, p.situacao));
   };
   const avulsas = c.linhasDoContrato(t, id).filter(x => !x["Parcela"]);
-  const passos = k["Tipo"] === "Só juros" ? c.passos(t, id).reverse() : [];
+  const passos = c.semPrazo(k["Tipo"]) ? c.passos(t, id).reverse() : [];
   pintar(c.codigo(id), `
     <section class="quadro"><b>${app.seguro(k["Nome"])}</b>
-      <p class="leve">${k["Tipo"]}${k["Tipo"] === "Só capital" ? "" : ` · ${taxaBR(k["Taxa (% ao mês)"])}% ao mês`} · ${app.dinheiro(k["Capital"])}${ativo ? "" : " · Renegociado"}</p>
+      <p class="leve">${k["Tipo"]}${condicao(k) ? ` · ${condicao(k)}` : ""} · ${app.dinheiro(k["Capital"])}${ativo ? "" : " · Renegociado"}</p>
       <div class="linha"><span>Saldo devedor</span><b class="grande">${app.dinheiro(saldo)}</b></div>
       ${k["Parcelas"] ? `<progress class="entra" max="${k["Parcelas"]}" value="${recebidas(lista)}"></progress><p class="leve">${recebidas(lista)} de ${k["Parcelas"]} parcelas recebidas</p>` : ""}
       ${k["Anotações"] ? `<p class="leve">${app.seguro(k["Anotações"])}</p>` : ""}</section>
     <section class="quadro"><b>Parcelas</b>${lista.map(parcela).join("") || '<p class="leve">Nenhuma parcela ainda.</p>'}</section>
-    ${k["Tipo"] === "Só juros" && passos.length ? `<section class="quadro"><b>Passos</b><p class="leve">Toque para excluir.</p>${passos.map(e => linha(`data-etapa="${e["ID"]}"`, e["Tipo"],
+    ${c.semPrazo(k["Tipo"]) && passos.length ? `<section class="quadro"><b>Passos</b><p class="leve">Toque para excluir.</p>${passos.map(e => linha(`data-etapa="${e["ID"]}"`, e["Tipo"],
       `${dataBR(e["Data"])}${e["Descrição"] ? " · " + app.seguro(e["Descrição"]) : ""}`, `${app.dinheiro(e["Valor"])}<small>restou ${app.dinheiro(e.restou)}</small>`)).join("")}</section>` : ""}
-    ${k["Tipo"] !== "Só juros" && avulsas.length ? `<section class="quadro"><b>Capital devolvido</b><p class="leve">Toque para desfazer.</p>${avulsas.map(x => linha(`data-capital="${x["ID"]}"`, "Devolução de capital",
+    ${!c.semPrazo(k["Tipo"]) && avulsas.length ? `<section class="quadro"><b>Capital devolvido</b><p class="leve">Toque para desfazer.</p>${avulsas.map(x => linha(`data-capital="${x["ID"]}"`, "Devolução de capital",
       dataBR(x["Data pagamento"] || x["Data"]), app.dinheiro(x["Realizado"]))).join("")}</section>` : ""}
     <section class="quadro acoes">
       ${saldo > 0 && ativo ? acao('data-modo="receber"', "Receber capital", "M12 4v10M8 10l4 4 4-4M5 19h14") : ""}
-      ${k["Tipo"] === "Só juros" && ativo ? acao('data-modo="emprestar"', "Emprestar mais", "M12 5v14M5 12h14") + acao('data-modo="antiga"', "Etapa antiga", "M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z") : ""}
+      ${c.semPrazo(k["Tipo"]) && ativo ? acao('data-modo="emprestar"', "Emprestar mais", "M12 5v14M5 12h14") + acao('data-modo="antiga"', "Etapa antiga", "M12 8v4l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z") : ""}
       ${ativo ? acao('id="alterar"', "Alterar", "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3") + acao('id="renegociar"', "Renegociar", "M4 9h14l-4-4M20 15H6l4 4") : ""}
       ${acao('id="compartilhar"', "Compartilhar", "M12 15V4M8 7l4-4 4 4M7 11H5v9h14v-9h-2")}
       ${acao('id="excluir"', "Excluir", "M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13", "sai")}</section>`);
@@ -219,7 +222,7 @@ export function formContrato(estado) {
     const f = id ? dados : { categoria_juros: dados.categoria_juros, categoria_capital: dados.categoria_capital };
     if (renegociar) Object.assign(f, { capital: c.saldoDevedor(t, id), primeira: "", recebidas_antes: "", emprestado_em: app.hoje() });
     estado.f = { ...f, conta: "", nome: f.nome || "", tipo: f.tipo || c.TIPOS[0], capital: numero(f.capital), taxa: taxaBR(f.taxa || ""),
-      parcelas: f.parcelas || "", primeira: f.primeira || "", recebidas_antes: f.recebidas_antes || "", anotacoes: f.anotacoes || "" };
+      parcelas: f.parcelas || "", valor_mes: numero(f.valor_mes), primeira: f.primeira || "", recebidas_antes: f.recebidas_antes || "", anotacoes: f.anotacoes || "" };
   }
   const f = estado.f;
   const categoria = (campo, rotulo) => `<div class="campo"><label>${rotulo}</label><button type="button" data-categoria="${campo}">${app.seguro(f[campo] || "Escolher")}</button></div>`;
@@ -229,11 +232,11 @@ export function formContrato(estado) {
       As parcelas em aberto deste contrato saem. Se os juros vencidos ainda vão ser cobrados, some ao capital novo.</p>` : ""}
     ${texto("nome", "Nome", f.nome)}${escolha("tipo", "Tipo", c.TIPOS, f.tipo)}
     ${texto("capital", "Capital", f.capital, 'inputmode="decimal"')}
-    ${f.tipo === "Só capital" ? "" : texto("taxa", "Taxa (% ao mês)", f.taxa, 'inputmode="decimal"')}
-    ${f.tipo === "Só juros" ? "" : texto("parcelas", "Parcelas", f.parcelas, 'inputmode="numeric"')}
-    ${campoData("primeira", f.tipo === "Só juros" ? "1º vencimento dos juros" : "1ª parcela", f.primeira)}
-    ${f.tipo === "Só capital" ? "" : categoria("categoria_juros", "Categoria dos juros")}${categoria("categoria_capital", "Categoria do capital")}
-    ${f.tipo === "Só juros" ? "" : texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"') + campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
+    ${c.combinado(f.tipo) ? texto("valor_mes", "Valor do mês", f.valor_mes, 'inputmode="decimal"') : f.tipo === "Só capital" ? "" : texto("taxa", "Taxa (% ao mês)", f.taxa, 'inputmode="decimal"')}
+    ${c.semPrazo(f.tipo) || c.combinado(f.tipo) ? "" : texto("parcelas", "Parcelas", f.parcelas, 'inputmode="numeric"')}
+    ${campoData("primeira", c.semPrazo(f.tipo) ? "1º vencimento dos juros" : "1ª parcela", f.primeira)}
+    ${c.soCapital(f.tipo) ? "" : categoria("categoria_juros", "Categoria dos juros")}${categoria("categoria_capital", "Categoria do capital")}
+    ${c.semPrazo(f.tipo) ? "" : texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"') + campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
     <p class="aviso" role="alert"></p><button class="principal" id="salvar">Salvar</button></section>`);
   ligarData(f, "primeira");
   ligarData(f, "emprestado_em");

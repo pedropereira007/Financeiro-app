@@ -36,7 +36,11 @@ export function simular({ inicio, taxa, aporte, reinvestir }, n) {
 /** Começa do que está emprestado hoje, com a taxa média dos contratos. */
 function partida(t) {
   const abertos = t["Contratos"].filter(k => k["Situação"] !== "Renegociado")
-    .map(k => ({ saldo: c.saldoDevedor(t, k["ID"]), taxa: k["Taxa (% ao mês)"] || 0 }));
+    .map(k => {
+      const saldo = c.saldoDevedor(t, k["ID"]);
+      // no combinado de juros a taxa é o que o valor do mês representa sobre o que se deve
+      return { saldo, taxa: k["Tipo"] === "Combinado juros" ? (saldo ? k["Valor do mês"] / saldo * 100 : 0) : k["Taxa (% ao mês)"] || 0 };
+    });
   const capital = r.centavos(abertos.reduce((s, x) => s + x.saldo, 0));
   const taxa = capital ? Math.round(abertos.reduce((s, x) => s + x.saldo * x.taxa, 0) / capital * 100) / 100 : 0;
   return { capital, taxa };

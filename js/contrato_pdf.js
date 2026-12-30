@@ -18,7 +18,7 @@ export function montarPdf(t, id, hoje) {
     p.push(`BT /F${negrito ? 2 : 1} ${tamanho} Tf ${cor} rg ${(direita ? x - largura(String(s), tamanho) : x).toFixed(1)} ${y} Td (${limpar(s)}) Tj ET`);
   const traco = () => p.push(`${TRACO} RG 40 ${y - 5} m 555 ${y - 5} l S`);
 
-  const colunas = [...(tipo === "Só capital" ? [] : [["Juros", x => x.juros]]), ...(tipo === "Só juros" ? [] : [["Capital", x => x.capital]]),
+  const colunas = [...(c.soCapital(tipo) ? [] : [["Juros", x => x.juros]]), ...(c.semPrazo(tipo) ? [] : [["Capital", x => x.capital]]),
     ...(tipo === "Capital e juros" ? [["Total", x => x.valor]] : [])];
   const posicao = i => 450 - (colunas.length - 1 - i) * 90;
   const titulos = () => {
@@ -39,7 +39,7 @@ export function montarPdf(t, id, hoje) {
   texto(40, `Emitido em ${data(hoje)}`, { cor: "1 1 1" });
   y = 748;
   const resumo = [["Tipo", tipo], ["Capital", `R$ ${dinheiro(k["Capital"])}`],
-    ...(tipo === "Só capital" ? [] : [["Taxa", `${String(k["Taxa (% ao mês)"]).replace(".", ",")}% ao mês`]]),
+    ...(c.combinado(tipo) ? [["Valor do mês", `R$ ${dinheiro(k["Valor do mês"])}`]] : tipo === "Só capital" ? [] : [["Taxa", `${String(k["Taxa (% ao mês)"]).replace(".", ",")}% ao mês`]]),
     ...(k["Emprestado em"] ? [["Emprestado em", data(k["Emprestado em"])]] : []),
     k["Situação"] === "Renegociado" ? ["Situação", "Renegociado"] : ["Saldo devedor", `R$ ${dinheiro(c.saldoDevedor(t, id))}`]];
   for (const [nome, valor] of resumo) {
@@ -65,7 +65,7 @@ export function montarPdf(t, id, hoje) {
   colunas.forEach(([, valor], i) => texto(posicao(i), dinheiro(lista.reduce((s, x) => s + valor(x), 0)), { direita: true, negrito: true }));
 
   // capital que andou fora das parcelas
-  const fora = tipo === "Só juros"
+  const fora = c.semPrazo(tipo)
     ? c.passos(t, id).map(e => [e["Data"], e["Tipo"], e["Valor"]])
     : c.linhasDoContrato(t, id).filter(l => !l["Parcela"] && l["Confirmado"]).map(l => [l["Data pagamento"] || l["Data"], "Devolveu capital", l["Realizado"]]);
   if (fora.length) {

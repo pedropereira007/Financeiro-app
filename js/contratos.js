@@ -198,7 +198,8 @@ function camposDoContrato(t, d) {
   if (!d.primeira) erro("Informe a data da 1ª parcela.");
   return {
     "Nome": nome, "Tipo": d.tipo, "Capital": capital, "Taxa (% ao mês)": taxa, "Parcelas": n, "1ª parcela": d.primeira,
-    "Conta": contaDe(t, d.conta),
+    // opcional: o banco é escolhido na hora da baixa; o contrato sozinho não mexe em saldo
+    "Conta": d.conta ? contaDe(t, d.conta) : "",
     "Categoria juros": d.tipo === "Só capital" ? "" : categoriaDe(t, d.categoria_juros, "Entrada")["Categoria"],
     "Categoria capital": categoriaDe(t, d.categoria_capital, "Entrada")["Categoria"],
     "Recebidas antes": String(d.recebidas_antes || "").trim(), "Anotações": String(d.anotacoes || "").trim(),

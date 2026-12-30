@@ -231,10 +231,9 @@ export function formContrato(estado) {
     ${texto("capital", "Capital", f.capital, 'inputmode="decimal"')}
     ${f.tipo === "Só capital" ? "" : texto("taxa", "Taxa (% ao mês)", f.taxa, 'inputmode="decimal"')}
     ${f.tipo === "Só juros" ? "" : texto("parcelas", "Parcelas", f.parcelas, 'inputmode="numeric"')}
-    ${campoData("primeira", "1ª parcela", f.primeira)}${escolha("conta", "Banco onde vai receber", contas(), f.conta, "Escolher na baixa")}
+    ${campoData("primeira", f.tipo === "Só juros" ? "1º vencimento dos juros" : "1ª parcela", f.primeira)}${escolha("conta", "Banco onde vai receber", contas(), f.conta, "Escolher na baixa")}
     ${f.tipo === "Só capital" ? "" : categoria("categoria_juros", "Categoria dos juros")}${categoria("categoria_capital", "Categoria do capital")}
-    ${texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"')}
-    ${campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
+    ${f.tipo === "Só juros" ? "" : texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"') + campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
     <p class="aviso" role="alert"></p><button class="principal" id="salvar">Salvar</button></section>`);
   ligarData(f, "primeira");
   ligarData(f, "emprestado_em");

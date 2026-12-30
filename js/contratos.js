@@ -195,7 +195,7 @@ function camposDoContrato(t, d) {
   }
   const antes = lerParcelas(d.recebidas_antes);
   if (n && antes.size && Math.max(...antes) > n) erro("Há parcela recebida antes maior que o total de parcelas.");
-  if (!d.primeira) erro("Informe a data da 1ª parcela.");
+  if (!d.primeira) erro(d.tipo === "Só juros" ? "Informe o 1º vencimento dos juros." : "Informe a data da 1ª parcela.");
   return {
     "Nome": nome, "Tipo": d.tipo, "Capital": capital, "Taxa (% ao mês)": taxa, "Parcelas": n, "1ª parcela": d.primeira,
     // opcional: o banco é escolhido na hora da baixa; o contrato sozinho não mexe em saldo

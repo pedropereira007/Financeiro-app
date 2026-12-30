@@ -166,7 +166,7 @@ export function parcelas(t, id) {
     const dela = linhas.get(k);
     let juros, capital, recebido, situacao, aberto = 0;
     if (!dela) {
-      [juros, capital] = tab.get(k) || [0, 0];
+      [juros, capital] = tab.get(k) || [semPrazo(c["Tipo"]) ? c["Tipo"] === "Combinado juros" ? c["Valor do mês"] || 0 : centavos((c["Capital"] || 0) * (c["Taxa (% ao mês)"] || 0) / 100) : 0, 0];
       recebido = centavos(juros + capital);
       situacao = "Recebida antes";
     } else {
@@ -186,6 +186,28 @@ export function parcelas(t, id) {
 }
 
 // ---- contrato: criar, alterar, renegociar, excluir
+/** {1,2,3,5} vira "1-3, 5" */
+function escreverParcelas(numeros) {
+  const faixas = [];
+  for (const k of [...numeros].sort((a, b) => a - b)) {
+    const ultima = faixas[faixas.length - 1];
+    if (ultima && ultima[1] === k - 1) ultima[1] = k;
+    else faixas.push([k, k]);
+  }
+  return faixas.map(([de, ate]) => de === ate ? `${de}` : `${de}-${ate}`).join(", ");
+}
+
+/** "Está em dia": o que venceu antes de hoje conta como já recebido e não entra no banco. */
+function darPorRecebidas(t, campos, id, hoje) {
+  const numeros = lerParcelas(campos["Recebidas antes"]);
+  // parcela com recebimento lançado no app fica como está
+  const lancadas = new Set(id ? linhasDoContrato(t, id).filter(r => r["Confirmado"]).map(r => r["Parcela"]) : []);
+  for (let k = 1; (!campos["Parcelas"] || k <= campos["Parcelas"]) && dataDaParcela(campos, k) < hoje && k <= 600; k++) {
+    if (!lancadas.has(k)) numeros.add(k);
+  }
+  campos["Recebidas antes"] = escreverParcelas(numeros);
+}
+
 function camposDoContrato(t, d) {
   const nome = String(d.nome || "").trim();
   if (!nome) erro("Dê um nome para o contrato.");
@@ -232,6 +254,7 @@ export const dadosDoContrato = c => ({
 
 export function criarContrato(t, dados) {
   const campos = camposDoContrato(t, dados), id = novoId(t, "Contratos");
+  if (dados.em_dia_ate) darPorRecebidas(t, campos, null, dados.em_dia_ate);
   t["Contratos"].push({ "ID": id, ...campos, "Situação": "Ativo", "Anterior": null });
   return id;
 }
@@ -240,7 +263,9 @@ export function criarContrato(t, dados) {
 export function alterarContrato(t, id, dados) {
   const c = contratoDe(t, id), atual = { ...dadosDoContrato(c), ...dados };
   if (atual.tipo !== c["Tipo"] && linhasDoContrato(t, id).some(r => r["Confirmado"])) erro("Contrato com recebimento não muda de tipo. Use Renegociar.");
-  Object.assign(c, camposDoContrato(t, atual));
+  const campos = camposDoContrato(t, atual);
+  if (dados.em_dia_ate) darPorRecebidas(t, campos, id, dados.em_dia_ate);
+  Object.assign(c, campos);
 }
 
 /** O atual fica como histórico e nasce um novo ligado a ele. */

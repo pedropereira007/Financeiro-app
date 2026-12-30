@@ -619,3 +619,9 @@ img[src^="icones/"] { border-radius:23%; }
 #puxar svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
 #puxar.girando svg { animation:girar .7s linear infinite; }
 @keyframes girar { to { transform:rotate(360deg); } }
+
+.formulario label small { display:block; font-size:11px; color:var(--leve); }
+.formulario label:has(small) { flex:1; min-width:0; padding-right:10px; }
+.formulario label:has(small) + input { flex:none; width:auto; }
+.campo label:has(small) { white-space:normal; padding-block:6px; }
+.campo label:has(small) + input[type="checkbox"] { flex:none; width:51px; }

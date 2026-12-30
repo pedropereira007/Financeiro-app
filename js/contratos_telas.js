@@ -236,7 +236,8 @@ export function formContrato(estado) {
     ${c.semPrazo(f.tipo) || c.combinado(f.tipo) ? "" : texto("parcelas", "Parcelas", f.parcelas, 'inputmode="numeric"')}
     ${campoData("primeira", c.semPrazo(f.tipo) ? "1º vencimento dos juros" : "1ª parcela", f.primeira)}
     ${c.soCapital(f.tipo) ? "" : categoria("categoria_juros", "Categoria dos juros")}${categoria("categoria_capital", "Categoria do capital")}
-    ${c.semPrazo(f.tipo) ? "" : texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"') + campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
+    ${!renegociar && f.primeira && f.primeira < app.hoje() ? `<div class="campo"><label for="em_dia">Está em dia<small>O que venceu antes de hoje já foi pago e não entra no banco.</small></label><input id="em_dia" type="checkbox" role="switch" ${f.em_dia ? "checked" : ""}></div>` : ""}
+    ${c.semPrazo(f.tipo) && !f.recebidas_antes ? "" : texto("recebidas_antes", "Recebidas antes", f.recebidas_antes, 'placeholder="ex.: 1-13, 15"')}${c.semPrazo(f.tipo) ? "" : campoData("emprestado_em", "Emprestado em", f.emprestado_em)}${texto("anotacoes", "Anotações", f.anotacoes)}
     <p class="aviso" role="alert"></p><button class="principal" id="salvar">Salvar</button></section>`);
   ligarData(f, "primeira");
   ligarData(f, "emprestado_em");
@@ -247,6 +248,7 @@ export function formContrato(estado) {
   }));
   $("#salvar").addEventListener("click", () => {
     guardar(f);
+    f.em_dia_ate = f.em_dia && f.primeira < app.hoje() ? app.hoje() : "";
     tentar(x => {
       if (renegociar) c.renegociar(x, id, f, app.hoje());
       else if (id) c.alterarContrato(x, id, f);

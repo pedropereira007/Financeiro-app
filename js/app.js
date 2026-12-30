@@ -11,7 +11,7 @@ import * as cadastro from "./cadastros_telas.js";
 import { salvarConta } from "./cadastros.js";
 import { codigo } from "./contratos.js";
 
-const VERSAO = "1.9";
+const VERSAO = "2.0";
 const tela = document.getElementById("tela");
 const nav = document.getElementById("barra");
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -336,6 +336,17 @@ function recorteDoMes(filtro) {
     ${linhas.length ? `<section class="quadro total-da-lista"><b>Total · ${filtro} em ${nomeDoMes(mes).split(" ")[0].toLowerCase()}</b>${tresValores(linhas)}</section>` : ""}`;
 }
 
+/** Esconde o que não é do nome procurado e refaz o total. */
+function buscarNoRecorte(filtro, serve) {
+  const lista = filtrados(aReceberNoMes(), filtro);
+  const vale = lista.map(g => serve(nomeDoItem(g)));
+  tela.querySelectorAll("[data-receber]").forEach((b, i) => { b.hidden = !vale[i]; });
+  const total = tela.querySelector(".total-da-lista"), linhas = lista.filter((g, i) => vale[i]).flatMap(g => g.linhas);
+  if (!total) return;
+  total.hidden = !linhas.length;
+  total.querySelector(".tres-valores").outerHTML = tresValores(linhas);
+}
+
 function ligarRecebimentos(filtro) {
   const lista = filtrados(aReceberNoMes(), filtro);
   tela.querySelectorAll("[data-receber]").forEach(b => b.addEventListener("click", () => {
@@ -477,7 +488,7 @@ const contexto = {
   get mes() { return mes; },
   get vistaDosJuros() { return vistaDosJuros; },
   verDosJuros: v => { vistaDosJuros = v; desenhar(); },
-  recorteDoMes, ligarRecebimentos,
+  recorteDoMes, ligarRecebimentos, buscarNoRecorte,
   async salvar(acao) {
     const [novos] = mudar(dados, acao, hoje());
     await gravar("dados", novos);

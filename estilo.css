@@ -625,3 +625,13 @@ img[src^="icones/"] { border-radius:23%; }
 .formulario label:has(small) + input { flex:none; width:auto; }
 .campo label:has(small) { white-space:normal; padding-block:6px; }
 .campo label:has(small) + input[type="checkbox"] { flex:none; width:51px; }
+
+#tela [hidden] { display:none !important; }
+.busca-nome { display:block; width:100%; box-sizing:border-box; border:1px solid var(--traco); border-radius:12px; padding:10px 14px; font:inherit; background:var(--cartao, transparent); color:var(--texto); margin:0 0 10px; appearance:none; -webkit-appearance:none; }
+#tela .registro.ct { display:block; width:100%; text-align:left; }
+.valores-ct { display:grid; grid-template-columns:auto repeat(3, minmax(0, 1fr)); gap:2px 6px; margin-top:6px; font-size:12px; text-align:right; }
+.valores-ct i { font-style:normal; color:var(--leve); font-size:11px; }
+.valores-ct i:nth-child(4n+1) { text-align:left; }
+.valores-ct b { font-weight:500; color:var(--texto); }
+.valores-ct b:nth-child(4n) { font-weight:700; }
+.valores-ct b.marcada { background:var(--botao); color:#fff; border-radius:6px; }

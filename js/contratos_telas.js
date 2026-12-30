@@ -1,9 +1,10 @@
 // Investimentos: contratos, parcelas, aplicações e dívidas.
 import * as r from "./regras.js";
+import { semAcento } from "./regras.js";
 import * as o from "./operacoes.js";
 import * as c from "./contratos.js";
 import { montarPdf } from "./contrato_pdf.js";
-import { folha, calendario, dataNaFolha, listaDeCategorias, campoData, escolha, texto, campoValor, numero, dataBR, topo, CALCULADORA, ligarSoma } from "./telas.js";
+import { folha, calendario, dataNaFolha, listaDeCategorias, campoData, escolha, texto, campoValor, numero, dataBR, topo, CALCULADORA, LUPA, ligarSoma } from "./telas.js";
 
 let app;
 export const ligar = contexto => { app = contexto; };
@@ -55,20 +56,51 @@ function todosOsContratos() {
   return t["Contratos"].map(k => {
     const abertas = t["Lançamentos"].filter(l => l["Contrato"] === k["ID"] && l["Parcela"] && !l["Confirmado"]);
     const primeira = Math.min(...abertas.map(l => l["Parcela"])), dela = abertas.filter(l => l["Parcela"] === primeira);
-    return { k, saldo: k["Situação"] === "Renegociado" ? 0 : c.saldoDevedor(t, k["ID"]),
+    const saldo = k["Situação"] === "Renegociado" ? 0 : c.saldoDevedor(t, k["ID"]);
+    const jurosAbertos = k["Situação"] === "Renegociado" ? 0 : soma(t["Lançamentos"].filter(l => l["Contrato"] === k["ID"] && l["Parte"] === "Juros" && !l["Confirmado"]));
+    return { k, saldo, aberto: { juros: jurosAbertos, capital: saldo }, recebido: recebidoDo(t, k["ID"]),
       proxima: dela.length ? { data: dela[0]["Data"], juros: soma(dela.filter(l => l["Parte"] === "Juros")),
         capital: soma(dela.filter(l => l["Parte"] === "Capital")) } : null };
   });
 }
 
-const cartaoDoContrato = x => linha(`data-contrato="${x.k["ID"]}" data-soma="${x.saldo}"`, c.nomeDoContrato(app.dados, x.k["ID"]),
-  resumoDoContrato(app.dados, x.k) + (x.proxima ? `<br>próxima ${app.diaMes(x.proxima.data)}<br>juros ${app.dinheiro(x.proxima.juros)} · capital ${app.dinheiro(x.proxima.capital)}` : ""), app.dinheiro(x.saldo));
+/** O que já entrou num contrato, separado em juros e capital. */
+function recebidoDo(t, id) {
+  let juros = 0, capital = 0;
+  const somar = (parte, v) => { if (parte === "Juros") juros += v || 0; else capital += v || 0; };
+  for (const l of c.linhasDoContrato(t, id)) if (l["Confirmado"] && l["Tipo"] === "Entrada") somar(l["Parte"], l["Realizado"]);
+  for (const p of c.parcelas(t, id)) if (p.situacao === "Recebida antes") { juros += p.juros; capital += p.capital; }
+  // o histórico antigo não tem lançamento, mas também entrou
+  for (const e of t["Etapas contratos"]) if (e["Contrato"] === id && !e["Lançamento"]) {
+    if (e["Tipo"] === "Pagou juros") juros += e["Valor"] || 0;
+    if (e["Tipo"] === "Devolveu capital") capital += e["Valor"] || 0;
+  }
+  return { juros: r.centavos(juros), capital: r.centavos(capital) };
+}
+
+const reais = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+/** Juros, capital e total; com a calculadora ligada, cada valor pode ser marcado. */
+const tresColunas = (linhas, marcavel) => `<span class="valores-ct"><i></i><i>Juros</i><i>Capital</i><i>Total</i>${linhas.map(([nome, v]) =>
+  `<i>${nome}</i>${[v.juros, v.capital, r.centavos(v.juros + v.capital)].map(x => `<b${marcavel ? ` data-soma="${x}"` : ""}>${reais(x)}</b>`).join("")}`).join("")}</span>`;
+
+const cartaoDoContrato = x => `<button class="registro ct" data-contrato="${x.k["ID"]}" data-nome="${app.seguro(c.nomeDoContrato(app.dados, x.k["ID"]))}">
+  <span>${app.seguro(c.nomeDoContrato(app.dados, x.k["ID"]))}<small>${resumoDoContrato(app.dados, x.k)}${x.proxima ? ` · próxima ${app.diaMes(x.proxima.data)}` : ""}</small></span>
+  ${tresColunas([["Em aberto", x.aberto], ["Recebido", x.recebido]], true)}</button>`;
+
+/** O nome digitado, sem ligar para acento nem maiúscula. */
+let busca = "", buscando = false; // o campo só aparece depois de tocar na lupa
+const serve = nome => semAcento(nome).includes(semAcento(busca.trim()));
 
 export function encerrados() {
   const lista = todosOsContratos().filter(x => !(x.saldo > 0));
   pintar("Encerrados", `<section class="quadro">${lista.map(cartaoDoContrato).join("") || '<p class="leve">Nenhum contrato encerrado.</p>'}</section>`);
-  todos("[data-contrato]").forEach(b => b.addEventListener("click", () => app.ir({ nome: "contrato", id: Number(b.dataset.contrato) })));
+  ligarContratos();
 }
+
+// com a calculadora ligada o toque marca o valor; não abre o contrato
+const ligarContratos = () => todos("[data-contrato]").forEach(b => b.addEventListener("click", () => {
+  if (!$("main").classList.contains("somando")) app.ir({ nome: "contrato", id: Number(b.dataset.contrato) });
+}));
 
 // ---------------------------------------------------------------- tela Juros e capital
 export function investimentos() {
@@ -78,26 +110,50 @@ export function investimentos() {
   // os juros que ainda vão entrar: todas as linhas de juros não recebidas
   const juros = soma(t["Lançamentos"].filter(l => l["Contrato"] && l["Parte"] === "Juros" && !l["Confirmado"]), l => l["Orçado"]);
   const bancos = r.saldoTotal(t);
-  const ativos = contratos.filter(x => x.saldo > 0);
   const capital = soma(contratos, x => x.saldo);
   const vista = app.vistaDosJuros;
   const barra = `<div class="segmentos" role="group" aria-label="O que mostrar">${["Contratos", "Falta receber", "Recebidos"]
     .map(v => `<button type="button" data-vista="${v}" aria-pressed="${v === vista}">${v}</button>`).join("")}</div>`;
-  const ligarBarra = () => todos("[data-vista]").forEach(b => b.addEventListener("click", () => app.verDosJuros(b.dataset.vista)));
+  const campoDeBusca = `<input type="search" id="nome-buscado" class="busca-nome" placeholder="Buscar por nome" aria-label="Buscar por nome" autocomplete="off" value="${app.seguro(busca)}" ${buscando ? "" : "hidden"}>`;
+  const ligarBarra = filtrar => {
+    todos("[data-vista]").forEach(b => b.addEventListener("click", () => app.verDosJuros(b.dataset.vista)));
+    $("#nome-buscado").addEventListener("input", e => { busca = e.target.value; filtrar(); });
+    $("#buscar").setAttribute("aria-pressed", buscando);
+    $("#buscar").addEventListener("click", () => {
+      buscando = !buscando;
+      busca = "";
+      app.redesenhar();
+      if (buscando) $("#nome-buscado").focus();
+    });
+    filtrar();
+  };
   if (vista !== "Contratos") {
-    app.tela.innerHTML = `<header class="topo"><span></span>Juros e capital${CALCULADORA}</header><main>${barra}${app.recorteDoMes(vista)}</main>`;
-    ligarBarra();
+    app.tela.innerHTML = `<header class="topo">${LUPA}Juros e capital${CALCULADORA}</header><main>${barra}${campoDeBusca}${app.recorteDoMes(vista)}</main>`;
     app.ligarRecebimentos(vista);
+    ligarBarra(() => app.buscarNoRecorte(vista, serve));
     return ligarSoma(`juros:${vista}`);
   }
-  app.tela.innerHTML = `<header class="topo"><span></span>Juros e capital${CALCULADORA}</header><main>${barra}
+  app.tela.innerHTML = `<header class="topo">${LUPA}Juros e capital${CALCULADORA}</header><main>${barra}${campoDeBusca}
+    <section class="quadro" id="do-nome" hidden></section>
     <section class="quadro geral">
       <div class="partes">${[["Capital", capital], ["Juros a entrar", juros], ["Saldo bancos", bancos]]
         .map(([nome, v]) => `<div data-soma="${v}"><small>${nome}</small><b class="${v < 0 ? "sai" : ""}">${app.dinheiro(v)}</b></div>`).join("")}</div>
       <div class="soma"><span>Total geral</span><b>${app.dinheiro(r.centavos(capital + juros + bancos))}</b></div></section>
-    <section class="quadro"><b>Contratos</b>${ativos.map(x => cartaoDoContrato(x)).join("") || '<p class="leve">Nenhum contrato em aberto. Toque no + para criar.</p>'}</section></main>`;
-  ligarBarra();
-  todos("[data-contrato]").forEach(b => b.addEventListener("click", () => app.ir({ nome: "contrato", id: Number(b.dataset.contrato) })));
+    <section class="quadro"><b>Contratos</b>${contratos.map(cartaoDoContrato).join("")}<p class="leve" id="sem-contrato" hidden></p></section></main>`;
+  ligarContratos();
+  // sem busca, só os contratos em aberto; buscando um nome, aparece tudo dele
+  ligarBarra(() => {
+    const procurando = Boolean(busca.trim());
+    const vale = contratos.map(x => procurando ? serve(c.nomeDoContrato(t, x.k["ID"])) : x.saldo > 0);
+    todos("[data-contrato]").forEach((b, i) => { b.hidden = !vale[i]; });
+    const achados = contratos.filter((x, i) => vale[i]);
+    $("#sem-contrato").hidden = achados.length > 0;
+    $("#sem-contrato").textContent = procurando ? "Nenhum contrato com esse nome." : "Nenhum contrato em aberto. Toque no + para criar.";
+    const total = campo => ({ juros: soma(achados, x => x[campo].juros), capital: soma(achados, x => x[campo].capital) });
+    $(".geral").hidden = procurando;
+    $("#do-nome").hidden = !procurando || !achados.length;
+    $("#do-nome").innerHTML = `<b>${achados.length} ${achados.length === 1 ? "contrato" : "contratos"}</b>${tresColunas([["Em aberto", total("aberto")], ["Recebido", total("recebido")]], false)}`;
+  });
   ligarSoma("juros:Contratos");
 }
 

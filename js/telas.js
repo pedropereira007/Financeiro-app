@@ -265,7 +265,7 @@ export function ligarSoma(tela) {
 }
 
 // ---------------------------------------------------------------- busca em todos os meses
-const LUPA = '<button id="buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg></button>';
+export const LUPA = '<button id="buscar" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg></button>';
 export function transferencia(estado) {
   const linha = app.dados["Transferências"].find(x => x["ID"] === estado.id);
   if (!linha) return app.voltar();

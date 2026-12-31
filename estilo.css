@@ -644,3 +644,4 @@ img[src^="icones/"] { border-radius:23%; }
 /* os quadros abrem em cima: embaixo o teclado do iPhone cobre os campos */
 .fundo:not(.solto) { align-items:flex-start; padding:calc(8px + env(safe-area-inset-top)) 10px 0; }
 .fundo:not(.solto) .painel { border-radius:18px; padding-bottom:16px; box-shadow:0 8px 24px #0004; }
+.pista { margin:10px 0 0; font-size:20px; letter-spacing:2px; font-weight:600; }

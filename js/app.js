@@ -2,6 +2,7 @@ import * as r from "./regras.js";
 import { lerPlanilha } from "./planilha.js";
 import { ler, gravar, embaralhar, confere } from "./guardar.js";
 import { montarBackup } from "./backup.js";
+import * as cofre from "./cofre.js";
 import * as telas from "./telas.js";
 import { mudar } from "./operacoes.js";
 import * as investir from "./contratos_telas.js";
@@ -12,7 +13,7 @@ import * as cadastro from "./cadastros_telas.js";
 import { salvarConta } from "./cadastros.js";
 import { codigo } from "./contratos.js";
 
-const VERSAO = "2.3";
+const VERSAO = "2.4";
 const tela = document.getElementById("tela");
 const nav = document.getElementById("barra");
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -44,7 +45,7 @@ document.addEventListener("keydown", e => {
 
 function pedirCodigo(titulo, aoCompletar, extra = "", tam = 6) {
   mostrar(`<div class="centro codigo"><div>
-    <img src="icones/icone-180.png" alt="Money" width="76" height="76"><b>${titulo}</b>
+    <img src="icones/icone-180.png" alt="" width="76" height="76"><b>${titulo}</b>
     <div class="marcas" role="status">${"<span></span>".repeat(tam)}</div>
     <button type="button" class="ligacao" id="ver" aria-pressed="false">Ver o código</button>
     <p class="aviso" role="alert"></p>${teclado()}${extra}</div></div>`);
@@ -84,6 +85,28 @@ function pedirCodigo(titulo, aoCompletar, extra = "", tam = 6) {
 const botaoCancelar = `<button type="button" class="ligacao contorno" id="cancelar">Cancelar</button>`;
 const ligarCancelar = cancelar => cancelar && $("#cancelar").addEventListener("click", cancelar);
 
+// Dois animais de estimação recuperam o código de abrir e a senha do backup.
+// Só a primeira letra de cada nome fica à vista; o nome inteiro é guardado embaralhado.
+const nomeLimpo = v => r.semAcento(v).trim();
+const camposDosAnimais = () => [1, 2].map(n => `<div class="campo"><label for="animal${n}">${n}º animal</label><input id="animal${n}" type="text" autocomplete="off" placeholder="nome"></div>`).join("");
+const lerAnimais = onde => [1, 2].map(n => onde.querySelector(`#animal${n}`).value.trim());
+const conferirNomes = nomes => nomes.some(n => nomeLimpo(n).length < 2) ? "Escreva o nome dos dois animais." : "";
+async function guardarAnimais(nomes) {
+  await gravar("animais", { erros: 0, espera: 0, nomes: await Promise.all(nomes.map(async n => ({ letra: n[0].toUpperCase(), hash: await embaralhar(nomeLimpo(n)) }))) });
+}
+/** A linha de cada nome, já com a primeira letra para completar. */
+const completarAnimais = guardado => '<p class="leve">Complete o nome dos seus dois animais de estimação.</p>' + guardado.nomes.map((a, i) =>
+  `<p class="pista">${seguro(a.letra)} _ _ _ _ _ _</p><div class="campo"><label for="animal${i + 1}">${i + 1}º animal</label><input id="animal${i + 1}" type="text" autocomplete="off" value="${seguro(a.letra)}"></div>`).join("");
+/** Devolve a mensagem de erro, ou "" quando os dois conferem. */
+async function errouAnimais(nomes) {
+  const g = await ler("animais");
+  if (Date.now() < g.espera) return "Espere um minuto.";
+  const certos = await Promise.all(nomes.map((n, i) => confere(nomeLimpo(n), g.nomes[i].hash)));
+  const erros = certos.every(Boolean) ? 0 : g.erros + 1;
+  await gravar("animais", { ...g, erros: erros % 5, espera: erros >= 5 ? Date.now() + 60000 : 0 });
+  return erros ? "Não confere." : "";
+}
+
 function criarCodigo(depois, cancelar, erro = "", tam = 6) {
   const extra = cancelar ? botaoCancelar : "";
   const escolha = `<div class="tamanho">${[6, 8].map(n =>
@@ -101,19 +124,25 @@ function criarCodigo(depois, cancelar, erro = "", tam = 6) {
   $(".aviso").textContent = erro;
 }
 
-function pedirAnimal(codigo, depois, cancelar) {
-  mostrar(`<div class="centro alto"><form class="cartao"><b>Se esquecer o código</b>
-    <label for="animal">Nome do seu animal de estimação</label><input id="animal" type="text" autocomplete="off">
-    <p class="aviso" role="alert"></p><button class="principal">Guardar</button>${cancelar ? botaoCancelar : ""}</form></div>`);
-  ligarCancelar(cancelar);
-  $("#animal").focus();
-  $("form").addEventListener("submit", async e => {
-    e.preventDefault();
-    const animal = r.semAcento($("#animal").value);
-    if (!animal) { $(".aviso").textContent = "Escreva o nome."; return; }
-    await gravar("senha", { codigo: await embaralhar(codigo), animal: await embaralhar(animal), tam: codigo.length, erros: 0, espera: 0 });
+async function pedirAnimal(codigo, depois, cancelar) {
+  const guardar = async () => {
+    await gravar("senha", { codigo: await embaralhar(codigo), tam: codigo.length, erros: 0, espera: 0 });
     temCodigo = true;
     depois();
+  };
+  // quem já cadastrou os animais na senha do backup não precisa repetir
+  if (await ler("animais")) return guardar();
+  mostrar(`<div class="centro alto"><form class="cartao"><b>Se esquecer o código</b>
+    <p class="leve">O nome de dois animais de estimação.</p>${camposDosAnimais()}
+    <p class="aviso" role="alert"></p><button class="principal">Guardar</button>${cancelar ? botaoCancelar : ""}</form></div>`);
+  ligarCancelar(cancelar);
+  $("#animal1").focus();
+  $("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const nomes = lerAnimais(tela), erro = conferirNomes(nomes);
+    if (erro) { $(".aviso").textContent = erro; return; }
+    await guardarAnimais(nomes);
+    await guardar();
   });
 }
 
@@ -143,17 +172,25 @@ async function entrar() {
   exigirCodigo("Digite o código", abrirDados);
 }
 
-function esqueci(voltar) {
+async function esqueci(voltar) {
+  const animais = await ler("animais");
+  // código criado antes dos dois nomes: continua valendo a pergunta de um animal só
   mostrar(`<div class="centro alto"><form class="cartao"><b>Esqueci o código</b>
-    <label for="animal">Nome do seu animal de estimação</label><input id="animal" type="text" autocomplete="off">
+    ${animais ? completarAnimais(animais) : '<label for="animal">Nome do seu animal de estimação</label><input id="animal" type="text" autocomplete="off">'}
     <p class="aviso" role="alert"></p><button class="principal">Conferir</button>
     <button type="button" class="ligacao" id="voltar">Voltar</button></form></div>`);
   $("#voltar").addEventListener("click", voltar);
+  const novo = () => criarCodigo(dados ? desenhar : abrirDados);
   $("form").addEventListener("submit", async e => {
     e.preventDefault();
+    if (animais) {
+      const erro = await errouAnimais(lerAnimais(tela));
+      if (erro) $(".aviso").textContent = erro; else novo();
+      return;
+    }
     const s = await ler("senha");
     if (Date.now() < s.espera) { $(".aviso").textContent = "Espere um minuto."; return; }
-    if (await confere(r.semAcento($("#animal").value), s.animal)) return criarCodigo(dados ? desenhar : abrirDados);
+    if (await confere(r.semAcento($("#animal").value), s.animal)) return novo();
     const erros = s.erros + 1;
     await gravar("senha", { ...s, erros: erros % 5, espera: erros >= 5 ? Date.now() + 60000 : 0 });
     $(".aviso").textContent = "Não confere.";
@@ -181,8 +218,16 @@ function ligarArquivo() {
     const aviso = $(".aviso");
     aviso.textContent = "Lendo a planilha...";
     try {
-      const novos = r.montarDados(await lerPlanilha(await arquivo.arrayBuffer()));
+      let conteudo = await arquivo.arrayBuffer(), usada = null;
+      if (cofre.temSenha(conteudo)) {
+        usada = await pedirSenhaDoArquivo(conteudo);
+        if (!usada) { aviso.textContent = ""; e.target.value = ""; return; }
+        conteudo = usada.conteudo;
+      }
+      const novos = r.montarDados(await lerPlanilha(conteudo));
       await gravar("dados", novos);
+      // celular novo: a senha do arquivo passa a valer para os próximos backups
+      if (usada && !await ler("senhaBackup")) await gravar("senhaBackup", { senha: usada.senha });
       dados = novos;
       // o que veio de uma planilha já está guardado nela
       await marcarMudanca("");
@@ -395,25 +440,114 @@ function ligarInicio() {
 }
 
 // ---------------------------------------------------------------- backup, mais e configurações
+const olhos = (id, rotulo) => `<div class="campo"><label for="${id}">${rotulo}</label><input id="${id}" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"></div>`;
+const verSenha = '<button type="button" class="ligacao" id="ver-senha">Mostrar o que digitei</button>';
+const ligarVerSenha = fundo => fundo.querySelector("#ver-senha").addEventListener("click", () =>
+  fundo.querySelectorAll('input[id^="senha"]').forEach(x => { x.type = x.type === "password" ? "text" : "password"; }));
+
+/** Abre a planilha protegida; devolve null se a pessoa fechar. */
+function pedirSenhaDoArquivo(arquivo) {
+  const fundo = telas.folha(`<b>Senha do backup</b><p class="leve">Esta planilha está protegida.</p>${olhos("senha-arquivo", "Senha")}${verSenha}
+    <p class="aviso" role="alert"></p><button type="button" class="principal" id="abrir">Abrir</button>
+    <button type="button" class="ligacao" id="esqueci-senha">Esqueci a senha</button>`);
+  ligarVerSenha(fundo);
+  const campo = fundo.querySelector("#senha-arquivo"), aviso = fundo.querySelector(".aviso"), botao = fundo.querySelector("#abrir");
+  campo.focus();
+  fundo.querySelector("#esqueci-senha").addEventListener("click", () => { aviso.textContent = "Os nomes dos animais não abrem a planilha, só a senha dela. Se o app está no celular, crie outra senha em Mais → Senha do backup e faça um backup novo."; });
+  return new Promise(pronto => {
+    new MutationObserver((_, o) => { if (!fundo.isConnected) { o.disconnect(); pronto(null); } }).observe(tela, { childList: true, subtree: true });
+    botao.addEventListener("click", async () => {
+      if (!campo.value) return;
+      botao.disabled = true;
+      aviso.textContent = "Abrindo...";
+      try {
+        const conteudo = await cofre.abrir(arquivo, campo.value);
+        pronto({ conteudo, senha: campo.value });
+        fundo.remove();
+      } catch (erro) { aviso.textContent = erro.message; botao.disabled = false; }
+    });
+  });
+}
+
+/** Cadastra ou troca a senha que protege os backups. Trocar pede a atual, ou os dois animais. */
+async function senhaDoBackup(depois, conferido = false) {
+  const atual = await ler("senhaBackup"), animais = await ler("animais");
+  const pedeAtual = atual && !conferido;
+  const fundo = telas.folha(`<b>${atual ? "Trocar a senha do backup" : "Criar a senha do backup"}</b>
+    <p class="leve">${atual ? "Vale para os próximos backups. Os antigos continuam com a senha antiga." : "A planilha do backup só abre com ela."}</p>
+    ${pedeAtual ? olhos("senha-atual", "Senha atual") : ""}${olhos("senha-nova", atual ? "Senha nova" : "Senha")}${olhos("senha-repetida", "Repita a senha")}
+    <p class="leve">${animais ? "Animais de estimação: deixe em branco para manter os cadastrados." : "Para recuperar, escreva o nome de dois animais de estimação."}</p>
+    ${camposDosAnimais()}${verSenha}
+    <p class="aviso" role="alert"></p><button type="button" class="principal" id="guardar-senha">Guardar</button>
+    ${pedeAtual ? '<button type="button" class="ligacao" id="esqueci-senha">Esqueci a senha</button>' : ""}`);
+  ligarVerSenha(fundo);
+  const valor = id => fundo.querySelector(id).value, aviso = fundo.querySelector(".aviso");
+  fundo.querySelector("#esqueci-senha")?.addEventListener("click", () => {
+    fundo.remove();
+    // sem os animais cadastrados não há o que conferir
+    if (animais) recuperarSenha(animais, depois); else senhaDoBackup(depois, true);
+  });
+  fundo.querySelector("#guardar-senha").addEventListener("click", async () => {
+    const senha = valor("#senha-nova"), nomes = lerAnimais(fundo), mudaNomes = !animais || nomes.some(Boolean);
+    if (pedeAtual && valor("#senha-atual") !== atual.senha) return aviso.textContent = "A senha atual não confere.";
+    if (senha.length < 4) return aviso.textContent = "Use pelo menos 4 letras ou números.";
+    if (senha !== valor("#senha-repetida")) return aviso.textContent = "As duas senhas não são iguais.";
+    if (mudaNomes && conferirNomes(nomes)) return aviso.textContent = conferirNomes(nomes);
+    if (mudaNomes) await guardarAnimais(nomes);
+    await gravar("senhaBackup", { senha });
+    fundo.remove();
+    depois?.();
+  });
+}
+
+function recuperarSenha(animais, depois) {
+  const fundo = telas.folha(`<b>Esqueci a senha</b>${completarAnimais(animais)}
+    <p class="aviso" role="alert"></p><button type="button" class="principal" id="conferir">Conferir</button>`);
+  fundo.querySelector("#conferir").addEventListener("click", async () => {
+    const erro = await errouAnimais(lerAnimais(fundo));
+    if (erro) return fundo.querySelector(".aviso").textContent = erro;
+    fundo.remove();
+    senhaDoBackup(depois, true);
+  });
+}
+
 async function fazerBackup() {
+  const guardada = await ler("senhaBackup");
+  if (!guardada) return senhaDoBackup(fazerBackup);
   const aviso = $("#aviso-backup"), dizer = texto => { if (aviso) aviso.textContent = texto; else if (texto && texto !== "Preparando...") alert(texto); };
   dizer("Preparando...");
   try {
-    const arquivo = await montarBackup(dados, hoje());
-    if (navigator.canShare?.({ files: [arquivo] })) await navigator.share({ files: [arquivo] });
-    else {
-      const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(arquivo), download: arquivo.name });
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    const planilha = await montarBackup(dados, hoje());
+    const arquivo = new File([await cofre.proteger(await planilha.arrayBuffer(), guardada.senha)], planilha.name, { type: planilha.type });
+    try { await enviar(arquivo); }
+    catch (erro) {
+      // o iPhone recusa compartilhar se o toque ficou para trás enquanto protegia: pede outro toque
+      if (erro.name !== "NotAllowedError") throw erro;
+      dizer("");
+      return await new Promise((pronto, falhou) => {
+        const fundo = telas.folha('<b>Backup pronto</b><p class="leve">A planilha já está com senha.</p><button type="button" class="principal" id="enviar">Enviar a planilha</button>');
+        fundo.querySelector("#enviar").addEventListener("click", () => enviar(arquivo).then(() => { fundo.remove(); return guardado(); }).then(pronto, falhou));
+      }).catch(e => dizer(e.name === "AbortError" ? "" : "Não consegui fazer o backup. Tente de novo."));
     }
-    ultimoBackup = hoje();
-    await gravar("backup", ultimoBackup);
-    await marcarMudanca("");
-    desenhar();
+    await guardado();
   } catch (erro) {
     // fechar a tela de compartilhar sem escolher não é erro
     dizer(erro.name === "AbortError" ? "" : "Não consegui fazer o backup. Tente de novo.");
   }
+}
+
+async function enviar(arquivo) {
+  if (navigator.canShare?.({ files: [arquivo] })) return navigator.share({ files: [arquivo] });
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(arquivo), download: arquivo.name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+
+async function guardado() {
+    ultimoBackup = hoje();
+    await gravar("backup", ultimoBackup);
+    await marcarMudanca("");
+    desenhar();
 }
 
 const opcao = (id, nome, abaixo = "") => `<button class="opcao" id="${id}"><span>${nome}${abaixo ? `<small>${abaixo}</small>` : ""}</span><i>›</i></button>`;
@@ -427,6 +561,7 @@ function mais() {
     <section class="quadro lista">${chave("escuro", "Modo escuro", escuro)}${chave("pedir", "Pedir código ao abrir", temCodigo)}
     ${temCodigo ? opcao("trocar", "Trocar código") : ""}</section>
     <section class="quadro lista">${opcao("backup", "Fazer backup", ultimo)}
+    ${opcao("senha-backup", "Senha do backup", "Protege a planilha")}
     <label class="opcao"><span>Restaurar backup<small>A planilha escolhida substitui os dados do celular.</small></span><i>›</i><input id="arquivo" type="file" accept=".xlsx" hidden></label>
     <p class="aviso" id="aviso-backup" role="alert"></p></section>
     <section class="quadro lista"><div class="opcao"><span>Versão</span><span class="fim">${VERSAO}</span></div>
@@ -442,6 +577,7 @@ function ligarMais() {
   $("#encerrados").addEventListener("click", () => ir({ nome: "encerrados" }));
   $("#ajuda").addEventListener("click", () => ir({ nome: "ajuda" }));
   $("#backup").addEventListener("click", fazerBackup);
+  $("#senha-backup").addEventListener("click", () => senhaDoBackup());
   $("#pedir").addEventListener("change", e => {
     if (e.target.checked) return criarCodigo(desenhar, desenhar);
     exigirCodigo("Digite o código para desligar", async () => {

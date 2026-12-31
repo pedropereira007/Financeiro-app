@@ -36,10 +36,14 @@ const PERGUNTAS = [
   ]],
   ["Segurança e atualização", [
     ["Onde ficam meus dados?", "Só neste celular. Se apagar o app ou trocar de aparelho sem backup, os dados se perdem."],
-    ["Como faço o backup?", "Em Mais → Fazer backup. Envie a planilha para o seu e-mail ou guarde nos arquivos."],
-    ["Como recupero um backup?", "Em Mais → Restaurar backup, escolha a planilha. Ela substitui os dados do celular."],
+    ["Como faço o backup?", "Em Mais → Fazer backup. Na primeira vez o app pede para criar a senha. Envie a planilha para o seu e-mail ou guarde nos arquivos."],
+    ["Como recupero um backup?", "Em Mais → Restaurar backup, escolha a planilha e digite a senha dela. Ela substitui os dados do celular."],
+    ["Como troco a senha do backup?", "Em Mais → Senha do backup, digite a senha atual, a nova duas vezes e toque em Guardar. Vale para os próximos backups; os antigos continuam com a senha antiga. Faça um backup novo depois de trocar."],
+    ["Esqueci a senha do backup.", "Em Mais → Senha do backup, toque em Esqueci a senha e complete o nome dos dois animais de estimação. O app deixa criar uma senha nova; faça um backup novo em seguida. As planilhas antigas só abrem com a senha antiga."],
     ["Como atualizo o app?", "Puxe a tela para baixo. Se houver versão nova, toque no aviso que aparece no Início. A versão fica em Mais."],
-    ["Posso pôr um código para abrir?", "Sim, em Mais → Pedir código ao abrir."],
+    ["Posso pôr um código para abrir?", "Sim, em Mais → Pedir código ao abrir. São 6 ou 8 números, e o app pede o nome de dois animais de estimação para o caso de esquecer. Esse código não é a senha do backup."],
+    ["Como troco o código de abrir?", "Em Mais → Trocar código. O app pede o código atual e depois o novo."],
+    ["Esqueci o código de abrir.", "Na tela do código, toque em Esqueci o código e complete o nome dos animais que você cadastrou. Se conferir, o app deixa criar um código novo."],
   ]],
 ];
 
